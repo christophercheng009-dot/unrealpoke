@@ -114,11 +114,11 @@
   .item .tagp{display:inline-block;font-size:.65rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;background:var(--red);color:#fff;padding:2px 7px;margin-left:8px;vertical-align:middle}
   .menu-note{margin-top:28px;color:var(--muted);font-size:.9rem}
   .tagp.gf{background:#2f6b3a}
-  .case{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
-  .case figure{position:relative;aspect-ratio:3/4;overflow:hidden;border:2px solid var(--ink)}
+  .case{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
+  .case figure{position:relative;aspect-ratio:1;overflow:hidden;background:#0d0d0d}
   .case img{width:100%;height:100%;object-fit:cover}
   .case figcaption{position:absolute;left:0;bottom:0;background:var(--ink);color:#fff;font:700 .75rem Inter;letter-spacing:.14em;text-transform:uppercase;padding:8px 14px}
-  @media(max-width:700px){.case{grid-template-columns:1fr 1fr}.case figure:last-child{grid-column:span 2;aspect-ratio:4/3}}
+  @media(max-width:700px){.case{grid-template-columns:1fr 1fr}}
   .menu-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}
   @media(max-width:800px){.menu-grid{grid-template-columns:1fr}}
 
@@ -146,7 +146,7 @@
 
   /* catering */
   .catering{position:relative;color:#fff;background:var(--ink);overflow:hidden}
-  .catering .bg{position:absolute;inset:0;background:url(images/ig6.jpg) center/cover;opacity:.35}
+  .catering .bg{position:absolute;inset:0;background:url(images/musubi-tray.jpg) center/cover;opacity:.35}
   .catering .wrap{position:relative;display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center}
   .catering h2{font-size:clamp(2.4rem,5vw,4rem);margin:14px 0 22px}
   .catering .eyebrow{color:#fff}
@@ -258,15 +258,16 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div><span class="eyebrow">The Menu</span><h2>Eat like you're home.</h2></div>
-      <p>Fresh ʻahi poke made with Aloha Shoyu, plus plate lunch, musubi and island sides. The case changes with what's fresh.</p>
+      <p>Fresh ʻahi poke made with Aloha Shoyu, plus plate lunch, musubi and island sides. Flavors rotate with what's fresh.</p>
     </div>
     <div class="tabs reveal" id="tabs"></div>
     <div class="menu-grid reveal" id="menu-grid"></div>
     <p class="menu-note" id="menu-note"></p>
     <div class="case reveal">
-      <figure><img src="images/case-poke.jpg" alt="Poke case: Garlic Crunch, Spicy Limu, Shoyu Limu, Kim Chee Cucumber and Shoyu ʻAhi" loading="lazy"><figcaption>Fresh in the case</figcaption></figure>
-      <figure><img src="images/case-sides.jpg" alt="Kani crab salad, mac salad, ʻuala mash and seaweed salad" loading="lazy"><figcaption>Sides</figcaption></figure>
-      <figure><img style="object-position:center 85%" src="images/case-bombs.jpg" alt="Poke bombs: inari pockets stuffed with rice and poke" loading="lazy"><figcaption>Poke bombs</figcaption></figure>
+      <figure><img src="images/poke-1.jpg" alt="Fresh ʻahi poke topped with crispy garlic" loading="lazy"></figure>
+      <figure><img src="images/poke-2.jpg" alt="Shoyu ʻahi poke with onion" loading="lazy"></figure>
+      <figure><img src="images/poke-3.jpg" alt="Salmon poke" loading="lazy"></figure>
+      <figure><img src="images/poke-bombs.jpg" alt="Inari poke bombs" loading="lazy"></figure>
     </div>
     <div class="menu-cta">
       <a class="btn btn-red" data-link="order" href="#">Order Online</a>
@@ -397,7 +398,7 @@ const INFO = {
 };
 
 const MENU = {
-  "Poke Flavors": [
+  "Current Flavors": [
     ["Premium ʻAhi Garlic Crunch", "ʻAhi tossed with crispy garlic, onion and green onion", null, "GF"],
     ["Premium Spicy Hawaiian Limu ʻAhi", "Creamy spicy ʻahi with limu (Hawaiian seaweed)", null, "GF"],
     ["Premium Hawaiian Shoyu Limu ʻAhi", "Shoyu ʻahi with limu, onion and green onion", null, "GF"],
@@ -459,7 +460,7 @@ document.getElementById("ticker").innerHTML = t + t;
 
 const tabs = document.getElementById("tabs"), grid = document.getElementById("menu-grid"), note = document.getElementById("menu-note");
 const NOTES = {
-  "Poke Flavors": "Flavors rotate with what's fresh. This is a recent lineup from the case. All poke made with Aloha Shoyu. Ask in store for today's prices.",
+  "Current Flavors": "Our flavors rotate with what's fresh, so the lineup changes often. Check our Instagram or stop by to see what's in the case today. All poke made with Aloha Shoyu.",
   "Sides & Bombs": "Sides rotate with what's fresh. Ask in store for today's prices.",
   default: "Prices are from our online ordering page and may change. Availability varies by day."
 };
