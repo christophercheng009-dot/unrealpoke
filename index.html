@@ -113,6 +113,12 @@
   .item .price{font-family:"Archivo Black";font-size:1.1rem;color:var(--red)}
   .item .tagp{display:inline-block;font-size:.65rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;background:var(--red);color:#fff;padding:2px 7px;margin-left:8px;vertical-align:middle}
   .menu-note{margin-top:28px;color:var(--muted);font-size:.9rem}
+  .tagp.gf{background:#2f6b3a}
+  .case{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+  .case figure{position:relative;aspect-ratio:3/4;overflow:hidden;border:2px solid var(--ink)}
+  .case img{width:100%;height:100%;object-fit:cover}
+  .case figcaption{position:absolute;left:0;bottom:0;background:var(--ink);color:#fff;font:700 .75rem Inter;letter-spacing:.14em;text-transform:uppercase;padding:8px 14px}
+  @media(max-width:700px){.case{grid-template-columns:1fr 1fr}.case figure:last-child{grid-column:span 2;aspect-ratio:4/3}}
   .menu-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}
   @media(max-width:800px){.menu-grid{grid-template-columns:1fr}}
 
@@ -252,11 +258,16 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div><span class="eyebrow">The Menu</span><h2>Eat like you're home.</h2></div>
-      <p>Poke, plate lunch, musubi and more. Fresh drops change often, so check online ordering for what's available today.</p>
+      <p>Fresh ʻahi poke made with Aloha Shoyu, plus plate lunch, musubi and island sides. The case changes with what's fresh.</p>
     </div>
     <div class="tabs reveal" id="tabs"></div>
     <div class="menu-grid reveal" id="menu-grid"></div>
-    <p class="menu-note">Prices are from our online ordering page and may change. Availability varies by day.</p>
+    <p class="menu-note" id="menu-note"></p>
+    <div class="case reveal">
+      <figure><img src="images/case-poke.jpg" alt="Poke case: Garlic Crunch, Spicy Limu, Shoyu Limu, Kim Chee Cucumber and Shoyu ʻAhi" loading="lazy"><figcaption>Fresh in the case</figcaption></figure>
+      <figure><img src="images/case-sides.jpg" alt="Kani crab salad, mac salad, ʻuala mash and seaweed salad" loading="lazy"><figcaption>Sides</figcaption></figure>
+      <figure><img style="object-position:center 85%" src="images/case-bombs.jpg" alt="Poke bombs: inari pockets stuffed with rice and poke" loading="lazy"><figcaption>Poke bombs</figcaption></figure>
+    </div>
     <div class="menu-cta">
       <a class="btn btn-red" data-link="order" href="#">Order Online</a>
       <a class="btn btn-line" data-link="hotplate" href="#">Shop Limited Drops</a>
@@ -386,8 +397,22 @@ const INFO = {
 };
 
 const MENU = {
+  "Poke Flavors": [
+    ["Premium ʻAhi Garlic Crunch", "ʻAhi tossed with crispy garlic, onion and green onion", null, "GF"],
+    ["Premium Spicy Hawaiian Limu ʻAhi", "Creamy spicy ʻahi with limu (Hawaiian seaweed)", null, "GF"],
+    ["Premium Hawaiian Shoyu Limu ʻAhi", "Shoyu ʻahi with limu, onion and green onion", null, "GF"],
+    ["ʻAhi Kim Chee Cucumber", "ʻAhi with kim chee and crisp cucumber", null, "GF"],
+    ["Shoyu ʻAhi", "The classic. Simple, clean, island style", null, "GF"],
+  ],
+  "Sides & Bombs": [
+    ["Poke Bombs", "Inari pockets stuffed with rice and poke", null, "Fan fave"],
+    ["ʻUala Mash", "Hawaiian sweet potato salad (it's not ube!)", null, "GF"],
+    ["Mac Salad", "Creamy Hawaiian-style macaroni salad", null],
+    ["Kani Crab Salad", "Creamy crab salad", null],
+    ["Seaweed Salad", "", null],
+  ],
   "Poke & Bowls": [
-    ["5 Flavor Flight", "Sample five house poke flavors", 25, "Fan fave"],
+    ["5 Flavor Flight", "Try five of our house poke flavors", 25, "Fan fave"],
     ["Double Shoyu Poke Bowl", "Double portion of classic shoyu ahi over rice", 28],
     ["Poke Nachos", "Fresh poke piled on crispy chips", 22],
     ["Ohana Style", "Family-size spread to share", 40],
@@ -432,12 +457,18 @@ const words = ["Shoyu Ahi","Poke Bombs","Lau Lau","Kalua Pork","Loco Moco","Musu
 const t = words.map(w => `<span>${w}</span><i>✦</i>`).join("");
 document.getElementById("ticker").innerHTML = t + t;
 
-const tabs = document.getElementById("tabs"), grid = document.getElementById("menu-grid");
+const tabs = document.getElementById("tabs"), grid = document.getElementById("menu-grid"), note = document.getElementById("menu-note");
+const NOTES = {
+  "Poke Flavors": "Flavors rotate with what's fresh. This is a recent lineup from the case. All poke made with Aloha Shoyu. Ask in store for today's prices.",
+  "Sides & Bombs": "Sides rotate with what's fresh. Ask in store for today's prices.",
+  default: "Prices are from our online ordering page and may change. Availability varies by day."
+};
 function show(cat){
   [...tabs.children].forEach(b => b.classList.toggle("on", b.textContent === cat));
   grid.innerHTML = MENU[cat].map(([n,d,p,tag]) => `
-    <div class="item"><div><h4>${n}${tag ? `<span class="tagp">${tag}</span>` : ""}</h4>${d ? `<small>${d}</small>` : ""}</div>
-    <span class="dots"></span><span class="price">$${p}</span></div>`).join("");
+    <div class="item"><div><h4>${n}${tag ? `<span class="tagp${tag === "GF" ? " gf" : ""}">${tag === "GF" ? "Gluten free" : tag}</span>` : ""}</h4>${d ? `<small>${d}</small>` : ""}</div>
+    ${p != null ? `<span class="dots"></span><span class="price">$${p}</span>` : ""}</div>`).join("");
+  note.textContent = NOTES[cat] || NOTES.default;
 }
 Object.keys(MENU).forEach(c => { const b = document.createElement("button"); b.className = "tab"; b.textContent = c; b.onclick = () => show(c); tabs.appendChild(b); });
 show(Object.keys(MENU)[0]);
