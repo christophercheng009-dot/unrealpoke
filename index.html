@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unreal Poke — Authentic Hawaiian Poke by JMKM</title>
+<meta name="description" content="Unreal Poke is poke that goes beyond trends. Authentic Hawaiian poke, plate lunch and musubi in the San Gabriel Valley. Order online, catering available.">
+<link rel="icon" href="images/niho.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d0d0d; --paper:#f6f1e9; --red:#d7262b; --red-dk:#a8161b; --muted:#6b645c; --line:#e2d9cc;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{overflow-x:hidden;font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.6}
+  a{color:inherit;text-decoration:none}
+  img{display:block;max-width:100%}
+  h1,h2,h3,.display{font-family:"Archivo Black",Impact,sans-serif;font-weight:400;line-height:1;letter-spacing:-.01em;text-transform:uppercase}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--red)}
+  .eyebrow::before{content:"";width:28px;height:2px;background:currentColor}
+  /* kapa-style triangle band */
+  .band{height:14px;background:
+     linear-gradient(135deg,var(--ink) 25%,transparent 25%) -7px 0/14px 14px,
+     linear-gradient(225deg,var(--ink) 25%,transparent 25%) -7px 0/14px 14px,
+     linear-gradient(315deg,var(--ink) 25%,transparent 25%) 0 0/14px 14px,
+     linear-gradient(45deg,var(--ink) 25%,var(--red) 25%) 0 0/14px 14px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:15px 26px;font-weight:700;font-size:.92rem;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--ink);transition:transform .15s,background .15s,color .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-red{background:var(--red);border-color:var(--red);color:#fff}
+  .btn-red:hover{background:var(--red-dk);border-color:var(--red-dk)}
+  .btn-ink{background:var(--ink);color:#fff}
+  .btn-line{background:transparent}
+  .btn-line:hover{background:var(--ink);color:#fff}
+  .btn-white{border-color:#fff;color:#fff}
+  .btn-white:hover{background:#fff;color:var(--ink)}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:50;background:var(--ink);color:#fff}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand img{height:34px;filter:invert(1)}
+  .brand span{font-family:"Archivo Black";font-size:1.25rem;letter-spacing:.02em}
+  .brand span b{color:var(--red);font-weight:400}
+  .nav-links{display:flex;gap:30px;font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+  .nav-links a{opacity:.8}.nav-links a:hover{opacity:1;color:var(--red)}
+  nav .btn{padding:11px 20px;font-size:.8rem}
+  .burger{display:none;background:none;border:0;color:#fff;font-size:1.6rem;cursor:pointer}
+  @media(max-width:880px){
+    .nav-links{display:none;position:absolute;top:70px;left:0;right:0;background:var(--ink);flex-direction:column;padding:20px 24px 28px;gap:18px}
+    .nav-links.open{display:flex}
+    .burger{display:block}
+    nav .btn{display:none}
+  }
+
+  /* hero */
+  .hero{position:relative;min-height:calc(100vh - 70px);display:flex;align-items:flex-end;color:#fff;overflow:hidden;background:var(--ink)}
+  .hero-bg{position:absolute;inset:0;background:url(images/ig3.jpg) 70% 30%/cover}
+  .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.85) 0%,rgba(0,0,0,.55) 45%,rgba(0,0,0,.1) 80%),linear-gradient(180deg,transparent 50%,rgba(0,0,0,.6))}
+  .hero .wrap{position:relative;z-index:2;padding-top:90px;padding-bottom:70px;width:100%}
+  .hero .eyebrow{color:#fff}
+  .hero h1{font-size:clamp(3rem,7.5vw,6rem);margin:18px 0 22px}
+  .hero h1 em{font-style:normal;color:var(--red)}
+  .hero p{font-size:clamp(1.05rem,1.6vw,1.25rem);max-width:560px;opacity:.92;margin-bottom:34px}
+  .hero .cta{display:flex;gap:14px;flex-wrap:wrap}
+
+  /* ticker */
+  .ticker{background:var(--red);color:#fff;overflow:hidden;padding:16px 0;white-space:nowrap}
+  .ticker div{display:inline-flex;gap:46px;animation:tick 30s linear infinite;font-family:"Archivo Black";font-size:1.15rem;text-transform:uppercase}
+  .ticker i{font-style:normal;opacity:.6}
+  @keyframes tick{to{transform:translateX(-50%)}}
+
+  section{padding:110px 0}
+  .sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;flex-wrap:wrap;margin-bottom:50px}
+  .sec-head h2{font-size:clamp(2.4rem,5vw,4rem);margin-top:14px}
+  .sec-head p{max-width:440px;color:var(--muted)}
+
+  /* about */
+  .about{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+  .about h2{font-size:clamp(2.4rem,5vw,4rem);margin:14px 0 26px}
+  .about p{color:#3a3530;margin-bottom:18px;font-size:1.05rem}
+  .about .lead{font-size:1.3rem;font-weight:600;color:var(--ink)}
+  .about-pics{position:relative;height:620px}
+  .about-pics img{position:absolute;object-fit:cover;box-shadow:0 30px 60px rgba(0,0,0,.18)}
+  .about-pics .p1{width:68%;height:78%;left:0;top:0;object-position:center 75%}
+  .about-pics .p2{width:52%;height:52%;right:0;bottom:0;border:10px solid var(--paper)}
+  .about-pics .stamp{position:absolute;right:6%;top:6%;width:120px;height:120px;border-radius:50%;background:var(--red);display:grid;place-items:center;transform:rotate(-12deg)}
+  .about-pics .stamp img{position:static;width:64%;box-shadow:none;filter:invert(1)}
+  @media(max-width:900px){.about{grid-template-columns:1fr;gap:40px}.about-pics{height:460px}}
+
+  /* values */
+  .values{background:var(--ink);color:#fff}
+  .values .sec-head p{color:#b9b1a6}
+  .vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#2a2a2a}
+  .v{background:var(--ink);padding:44px 36px}
+  .v .n{font-family:"Archivo Black";font-size:3rem;color:var(--red);line-height:1}
+  .v h3{font-size:1.5rem;margin:18px 0 12px}
+  .v p{color:#b9b1a6}
+  @media(max-width:860px){.vgrid{grid-template-columns:1fr}}
+
+  /* menu */
+  .tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:34px}
+  .tab{padding:10px 20px;border:2px solid var(--ink);background:transparent;font:700 .8rem Inter;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+  .tab.on{background:var(--ink);color:#fff}
+  .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 60px}
+  .item{display:flex;align-items:baseline;gap:14px;padding:20px 0;border-bottom:1px solid var(--line)}
+  .item h4{font-size:1.08rem;font-weight:700}
+  .item small{display:block;color:var(--muted);font-size:.9rem;margin-top:2px}
+  .item .dots{flex:1;border-bottom:2px dotted #c9bfb1;transform:translateY(-5px)}
+  .item .price{font-family:"Archivo Black";font-size:1.1rem;color:var(--red)}
+  .item .tagp{display:inline-block;font-size:.65rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;background:var(--red);color:#fff;padding:2px 7px;margin-left:8px;vertical-align:middle}
+  .menu-note{margin-top:28px;color:var(--muted);font-size:.9rem}
+  .menu-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}
+  @media(max-width:800px){.menu-grid{grid-template-columns:1fr}}
+
+  /* gallery */
+  .gallery{padding:0}
+  .gal{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:280px;gap:6px}
+  .gal a{position:relative;overflow:hidden;background:#222}
+  .gal img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+  .gal a:hover img{transform:scale(1.07)}
+  .gal .tall{grid-row:span 2}
+  .gal .wide{grid-column:span 2}
+  .gal-cta{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;background:var(--red);color:#fff;text-align:center;padding:20px}
+  .gal-cta .display{font-size:1.6rem}
+  @media(max-width:860px){.gal{grid-template-columns:repeat(2,1fr);grid-auto-rows:220px}}
+
+  /* reviews */
+  .revs{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .rev{background:#fff;border:2px solid var(--ink);padding:34px;position:relative;box-shadow:8px 8px 0 var(--ink)}
+  .rev .q{font-family:"Archivo Black";font-size:4rem;color:var(--red);line-height:.6;height:30px}
+  .rev p{font-size:1.05rem;margin:10px 0 22px}
+  .rev b{font-size:.9rem}
+  .rev span{display:block;color:var(--muted);font-size:.82rem}
+  .stars{color:var(--red);letter-spacing:3px;margin-bottom:6px}
+  @media(max-width:900px){.revs{grid-template-columns:1fr}}
+
+  /* catering */
+  .catering{position:relative;color:#fff;background:var(--ink);overflow:hidden}
+  .catering .bg{position:absolute;inset:0;background:url(images/ig6.jpg) center/cover;opacity:.35}
+  .catering .wrap{position:relative;display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center}
+  .catering h2{font-size:clamp(2.4rem,5vw,4rem);margin:14px 0 22px}
+  .catering .eyebrow{color:#fff}
+  .catering p{opacity:.9;margin-bottom:30px;font-size:1.08rem}
+  .tray{background:var(--paper);color:var(--ink);padding:36px}
+  .tray h3{font-size:1.3rem;margin-bottom:10px}
+  .tray ul{list-style:none}
+  .tray li{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-weight:500}
+  .tray li span:last-child{font-weight:700;color:var(--red)}
+  @media(max-width:900px){.catering .wrap{grid-template-columns:1fr}}
+
+  /* visit */
+  .visit{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--ink)}
+  .visit > div{padding:50px}
+  .visit .info{background:#fff}
+  .visit h2{font-size:clamp(2.2rem,4vw,3.2rem);margin:14px 0 30px}
+  .row{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .row dd{overflow-wrap:anywhere}
+  .row dt{font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+  .visit .photo{background:url(images/drop2.jpg) center/cover;min-height:480px}
+  .todo{background:#fff3c4;padding:0 4px}
+  @media(max-width:860px){.visit{grid-template-columns:1fr}.visit>div{padding:34px}}
+
+  /* signup */
+  .signup{background:var(--red);color:#fff;text-align:center;padding:90px 0}
+  .signup h2{font-size:clamp(2.2rem,5vw,3.6rem);margin-bottom:14px}
+  .signup p{opacity:.92;margin-bottom:30px}
+  .signup .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+
+  footer{background:var(--ink);color:#b9b1a6;padding:70px 0 34px}
+  .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:40px;margin-bottom:50px}
+  footer img.logo{width:150px;filter:invert(1);margin-bottom:16px}
+  footer h4{color:#fff;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;margin-bottom:16px}
+  footer li{list-style:none;margin-bottom:10px}
+  footer a:hover{color:#fff}
+  .fbot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid #2a2a2a;padding-top:26px;font-size:.85rem}
+  @media(max-width:860px){.fgrid{grid-template-columns:1fr 1fr}}
+
+  .reveal{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="images/niho.png" alt=""><span>UNREAL<b>POKE</b></span></a>
+    <div class="nav-links" id="nav-links">
+      <a href="#about">Our Story</a>
+      <a href="#menu">Menu</a>
+      <a href="#catering">Catering</a>
+      <a href="#visit">Visit</a>
+    </div>
+    <a class="btn btn-red" data-link="order" href="#">Order Now</a>
+    <button class="burger" aria-label="Menu" onclick="document.getElementById('nav-links').classList.toggle('open')">☰</button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-bg" role="img" aria-label="Unreal Poke storefront — Authentic Hawaiian Poke"></div>
+  <div class="wrap">
+    <span class="eyebrow">Hawaiian Poke by JMKM</span>
+    <h1>Poke that goes<br><em>beyond trends.</em></h1>
+    <p>We embrace culture and tradition for a true taste of Hawaiʻi — made with quality, integrity and accurate representation of our culture.</p>
+    <div class="cta">
+      <a class="btn btn-red" data-link="order" href="#">Order Poke Now →</a>
+      <a class="btn btn-white" href="#menu">See the Menu</a>
+    </div>
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true"><div id="ticker"></div></div>
+<div class="band"></div>
+
+<section id="about">
+  <div class="wrap about">
+    <div class="about-pics reveal">
+      <img class="p1" src="images/ig2.jpg" alt="Jordan making poke in the Unreal Poke kitchen">
+      <img class="p2" src="images/ig5.jpg" alt="Hawaiian plate with kalua pork, lau lau, poke and mac salad">
+      <div class="stamp"><img src="images/niho.png" alt=""></div>
+    </div>
+    <div class="reveal">
+      <span class="eyebrow">About Unreal</span>
+      <h2>Rooted in respect.</h2>
+      <p class="lead">Our food is rooted in respect — for the land, the ingredients, and the origins of poke as a Hawaiian dish.</p>
+      <p>We don't cut corners, and we don't water things down. From sourcing to prep, we honor where this food comes from and the community it serves.</p>
+      <p>Unreal Poke was founded by <b>Jordan “JMKM” Maldonado</b> and <b>Imran Ashraf</b>, two friends brought together by shared values and a shared love for food that tells a deeper story.</p>
+      <p>Jordan is a Native Hawaiian creative born and raised in Pepeʻekeo on Hawaiʻi Island. In 2023 he launched Unreal Poke to serve his community and reconnect with home. What began as a pop-up quickly became a vehicle for food activism and cultural preservation — sharing the true taste of Hawaiʻi with intention and pride.</p>
+    </div>
+  </div>
+</section>
+
+<section class="values">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div><span class="eyebrow">What we stand for</span><h2>No shortcuts.</h2></div>
+      <p>From a pop-up to a storefront, the standard has never changed.</p>
+    </div>
+    <div class="vgrid reveal">
+      <div class="v"><div class="n">01</div><h3>Quality</h3><p>Fresh fish, cut and mixed the way it's done back home. If it isn't right, it doesn't go out.</p></div>
+      <div class="v"><div class="n">02</div><h3>Integrity</h3><p>Honest food from honest sourcing. We'd rather sell out than water it down.</p></div>
+      <div class="v"><div class="n">03</div><h3>Culture</h3><p>Accurate representation of Hawaiian food and the people behind it — poke as it's meant to be.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="menu">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div><span class="eyebrow">The Menu</span><h2>Eat like you're home.</h2></div>
+      <p>Poke, plate lunch, musubi and more. Fresh drops change often, so check online ordering for what's available today.</p>
+    </div>
+    <div class="tabs reveal" id="tabs"></div>
+    <div class="menu-grid reveal" id="menu-grid"></div>
+    <p class="menu-note">Prices are from our online ordering page and may change. Availability varies by day.</p>
+    <div class="menu-cta">
+      <a class="btn btn-red" data-link="order" href="#">Order Online</a>
+      <a class="btn btn-line" data-link="hotplate" href="#">Shop Limited Drops</a>
+    </div>
+  </div>
+</section>
+
+<section class="gallery" aria-label="Photo gallery">
+  <div class="gal">
+    <a class="tall" data-link="instagram" href="#"><img src="images/drop3.jpg" alt="Fresh poke in the case" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/ig8.jpg" alt="Shoyu ahi poke bowl" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/drop1.jpg" alt="Poke bomb platter" loading="lazy"></a>
+    <a class="tall" data-link="instagram" href="#"><img src="images/drop4.jpg" alt="Poke with noodles" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/ig1.jpg" alt="Poke bombs being assembled" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/ig4.jpg" alt="Plate lunch to-go" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/hp-avatar.jpg" alt="Assorted poke to-go" loading="lazy"></a>
+    <a data-link="instagram" href="#"><img src="images/ig7.jpg" alt="Unreal Poke at Camp Flog Gnaw" loading="lazy"></a>
+    <a class="wide" data-link="instagram" href="#"><div class="gal-cta"><span class="display">@unrealpoke</span><span>Follow us on Instagram for drops & specials →</span></div></a>
+  </div>
+</section>
+
+<section id="reviews">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div><span class="eyebrow">What people say</span><h2>Taste of home.</h2></div>
+      <p>From islanders and first-timers alike.</p>
+    </div>
+    <div class="revs">
+      <div class="rev reveal"><div class="q">“</div><div class="stars">★★★★★</div><p>Most authentic poke you can get in California! Reminds me a lot of Foodland's poke.</p><b>Kainoa H.</b><span>Poke Flight</span></div>
+      <div class="rev reveal"><div class="q">“</div><div class="stars">★★★★★</div><p>Solid! Solid! Solid! After spending nearly a year on Oahu for work, I couldn't in good confidence eat what is often labeled here on the mainland as “poke”…</p><b>Ria Dolly B.</b><span>Poke Inari Bomb 4 Pack · Poke Flight</span></div>
+      <div class="rev reveal"><div class="q">“</div><div class="stars">★★★★★</div><p>As always tasted just like being back on the island!</p><b>Celina G.</b><span>Poke by the Pound</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="band"></div>
+<section class="catering" id="catering">
+  <div class="bg"></div>
+  <div class="wrap">
+    <div class="reveal">
+      <span class="eyebrow">Catering</span>
+      <h2>Feed the whole ʻohana.</h2>
+      <p>Parties, office lunches, festivals and big events — we bring poke bomb trays, kalua, teri chicken, musubi and all the sides. Tell us your date and headcount and we'll build the spread.</p>
+      <div class="cta" style="display:flex;gap:14px;flex-wrap:wrap">
+        <a class="btn btn-red" data-link="catering" href="#">Catering Inquiry</a>
+        <a class="btn btn-white" data-link="email" href="#">Email Us</a>
+      </div>
+    </div>
+    <div class="tray reveal">
+      <h3>Popular trays</h3>
+      <ul>
+        <li><span>Assorted Poke Bomb Tray (Salmon & Ahi)</span><span>$60</span></li>
+        <li><span>Kalua Pork — Half Tray</span><span>$85</span></li>
+        <li><span>Teri Chicken — Full Tray</span><span>$170</span></li>
+        <li><span>Full Pan Musubi (Halves)</span><span>$90</span></li>
+        <li><span>Mac Salad — Full Tray</span><span>$80</span></li>
+        <li><span>Garlic Fried Rice — Half Pan</span><span>$55</span></li>
+        <li><span>Green Salad — Half / Full Pan</span><span>$20 / $40</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="visit">
+  <div class="wrap">
+    <div class="visit reveal">
+      <div class="info">
+        <span class="eyebrow">Visit us</span>
+        <h2>Come grab a bowl.</h2>
+        <dl>
+          <div class="row"><dt>Location</dt><dd id="v-address"></dd></div>
+          <div class="row"><dt>Hours</dt><dd id="v-hours"></dd></div>
+          <div class="row"><dt>Phone</dt><dd id="v-phone"></dd></div>
+          <div class="row"><dt>Email</dt><dd><a data-link="email" href="#" id="v-email"></a></dd></div>
+        </dl>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:30px">
+          <a class="btn btn-ink" id="v-map" href="#" target="_blank" rel="noopener">Get Directions</a>
+          <a class="btn btn-line" data-link="order" href="#">Order for Pickup</a>
+        </div>
+      </div>
+      <div class="photo" role="img" aria-label="Unreal Poke storefront"></div>
+    </div>
+  </div>
+</section>
+
+<section class="signup">
+  <div class="wrap">
+    <h2>Never miss a drop.</h2>
+    <p>Limited runs like Bluefin Limu Poke and overstock deals sell out fast. Get notified when the next one goes live.</p>
+    <div class="cta">
+      <a class="btn btn-white" data-link="hotplate" href="#">Get Drop Alerts</a>
+      <a class="btn btn-white" data-link="instagram" href="#">Follow @unrealpoke</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <img class="logo" src="images/logo.png" alt="Unreal — Hawaiian Poke by JMKM">
+        <p>Poke that goes beyond trends. A true taste of Hawaiʻi.</p>
+      </div>
+      <div><h4>Eat</h4><ul><li><a data-link="order" href="#">Order Online</a></li><li><a data-link="hotplate" href="#">Limited Drops</a></li><li><a href="#menu">Menu</a></li></ul></div>
+      <div><h4>Connect</h4><ul><li><a data-link="instagram" href="#">Instagram</a></li><li><a data-link="facebook" href="#">Facebook</a></li><li><a data-link="email" href="#">Email</a></li></ul></div>
+      <div><h4>More</h4><ul><li><a data-link="catering" href="#">Catering</a></li><li><a href="#about">Our Story</a></li><li><a href="#visit">Visit</a></li></ul></div>
+    </div>
+    <div class="fbot"><span>© <span id="yr"></span> Unreal Poke. All rights reserved.</span><span>Mahalo for supporting local. 🤙</span></div>
+  </div>
+</footer>
+
+<script>
+/* ======== EDIT BUSINESS INFO HERE ======== */
+const INFO = {
+  // TODO: confirm address, hours and phone. Left blank because they couldn't be verified online.
+  address: "",          // e.g. "123 Example St, Arcadia, CA 91006"
+  hours: [],            // e.g. ["Tue–Sun · 11am–8pm", "Mon · Closed"]
+  phone: "",            // e.g. "(626) 555-0123"
+  email: "unrealpoke808@gmail.com",
+  links: {
+    order:     "https://unrealpoke.square.site/s/order",
+    catering:  "https://unrealpoke.square.site/contact-us",
+    hotplate:  "https://www.hotplate.com/unrealpoke",
+    instagram: "https://www.instagram.com/unrealpoke/",
+    facebook:  "https://www.facebook.com/p/Unreal-Poke-61555654633716/",
+  }
+};
+
+const MENU = {
+  "Poke & Bowls": [
+    ["5 Flavor Flight", "Sample five house poke flavors", 25, "Fan fave"],
+    ["Double Shoyu Poke Bowl", "Double portion of classic shoyu ahi over rice", 28],
+    ["Poke Nachos", "Fresh poke piled on crispy chips", 22],
+    ["Ohana Style", "Family-size spread to share", 40],
+    ["Seaweed Salad (8oz)", "", 5],
+    ["Side of Lomi Lomi Salmon", "", 2],
+  ],
+  "Plates": [
+    ["Poke & Lau Lau Plate", "Poke with traditional lau lau, rice and sides", 22, "Hawaiian plate"],
+    ["Loco Moco", "Hamburger steak, egg and brown gravy over rice", 14],
+    ["Double Loco Moco", "Two patties, two eggs, all the gravy", 20],
+    ["Kalbi Taco", "Korean-style short rib taco", 5],
+    ["Rice", "", 3],
+  ],
+  "Musubi": [
+    ["Poke Musubi 2 Pack", "Poke-topped musubi wrapped in nori", 12, "Must try"],
+    ["Brisket Musubi", "Smoked brisket musubi", 8],
+  ],
+  "Drinks": [
+    ["Tiki Punch", "", 2],
+    ["Coke", "", 2],
+  ],
+  "Merch": [
+    ["Unreal Poke 1 Year Anniversary Tee", "Limited run", 30, "Limited"],
+  ]
+};
+/* ========================================= */
+
+document.querySelectorAll("[data-link]").forEach(a => {
+  const k = a.dataset.link;
+  if (k === "email") { a.href = "mailto:" + INFO.email; return; }
+  a.href = INFO.links[k]; a.target = "_blank"; a.rel = "noopener";
+});
+const todo = t => `<span class="todo">${t}</span>`;
+document.getElementById("v-address").innerHTML = INFO.address || todo("Add address (Arcadia, CA)");
+document.getElementById("v-hours").innerHTML = INFO.hours.length ? INFO.hours.join("<br>") : todo("Add hours");
+document.getElementById("v-phone").innerHTML = INFO.phone ? `<a href="tel:${INFO.phone.replace(/\D/g,"")}">${INFO.phone}</a>` : todo("Add phone");
+document.getElementById("v-email").textContent = INFO.email.toUpperCase();
+document.getElementById("v-map").href = "https://maps.google.com/?q=" + encodeURIComponent(INFO.address || "Unreal Poke Arcadia CA");
+document.getElementById("yr").textContent = new Date().getFullYear();
+
+const words = ["Shoyu Ahi","Poke Bombs","Lau Lau","Kalua Pork","Loco Moco","Musubi","Lomi Lomi Salmon","Bluefin Limu","Catering"];
+const t = words.map(w => `<span>${w}</span><i>✦</i>`).join("");
+document.getElementById("ticker").innerHTML = t + t;
+
+const tabs = document.getElementById("tabs"), grid = document.getElementById("menu-grid");
+function show(cat){
+  [...tabs.children].forEach(b => b.classList.toggle("on", b.textContent === cat));
+  grid.innerHTML = MENU[cat].map(([n,d,p,tag]) => `
+    <div class="item"><div><h4>${n}${tag ? `<span class="tagp">${tag}</span>` : ""}</h4>${d ? `<small>${d}</small>` : ""}</div>
+    <span class="dots"></span><span class="price">$${p}</span></div>`).join("");
+}
+Object.keys(MENU).forEach(c => { const b = document.createElement("button"); b.className = "tab"; b.textContent = c; b.onclick = () => show(c); tabs.appendChild(b); });
+show(Object.keys(MENU)[0]);
+
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .1 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+</script>
+</body>
+</html>
