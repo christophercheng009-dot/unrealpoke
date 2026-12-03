@@ -4,8 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Unreal Poke — Authentic Hawaiian Poke by JMKM</title>
-<meta name="description" content="Unreal Poke is poke that goes beyond trends. Authentic Hawaiian poke, plate lunch and musubi in the San Gabriel Valley. Order online, catering available.">
+<meta name="description" content="Unreal Poke is poke that goes beyond trends. Authentic Hawaiian poke, plate lunch and musubi at 1019 S Baldwin Ave, Arcadia, CA. Order online, catering available.">
 <link rel="icon" href="images/niho.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Restaurant","name":"Unreal Poke","servesCuisine":"Hawaiian","telephone":"+1-808-746-4983","email":"unrealpoke808@gmail.com",
+"address":{"@type":"PostalAddress","streetAddress":"1019 S Baldwin Ave","addressLocality":"Arcadia","addressRegion":"CA","postalCode":"91007","addressCountry":"US"},
+"openingHoursSpecification":[
+{"@type":"OpeningHoursSpecification","dayOfWeek":["Tuesday","Wednesday","Thursday","Friday"],"opens":"11:00","closes":"14:30"},
+{"@type":"OpeningHoursSpecification","dayOfWeek":["Tuesday","Wednesday","Thursday","Friday"],"opens":"16:00","closes":"20:00"},
+{"@type":"OpeningHoursSpecification","dayOfWeek":["Saturday","Sunday"],"opens":"11:30","closes":"14:30"},
+{"@type":"OpeningHoursSpecification","dayOfWeek":["Saturday","Sunday"],"opens":"16:00","closes":"19:00"}],
+"sameAs":["https://www.instagram.com/unrealpoke/","https://www.facebook.com/p/Unreal-Poke-61555654633716/"]}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -165,6 +175,11 @@
   .visit h2{font-size:clamp(2.2rem,4vw,3.2rem);margin:14px 0 30px}
   .row{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
   .row dd{overflow-wrap:anywhere}
+  .hrs{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .hrs b{font-weight:600}
+  .hrs{margin-bottom:8px}
+  .hrs span{color:#3a3530;text-align:right}
+  @media(max-width:520px){.row{grid-template-columns:1fr;gap:4px}}
   .row dt{font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
   .visit .photo{background:url(images/drop2.jpg) center/cover;min-height:480px}
   .todo{background:#fff3c4;padding:0 4px}
@@ -383,10 +398,14 @@
 <script>
 /* ======== EDIT BUSINESS INFO HERE ======== */
 const INFO = {
-  // TODO: confirm address, hours and phone. Left blank because they couldn't be verified online.
-  address: "",          // e.g. "123 Example St, Arcadia, CA 91006"
-  hours: [],            // e.g. ["Tue–Sun · 11am–8pm", "Mon · Closed"]
-  phone: "",            // e.g. "(626) 555-0123"
+  address: "1019 S Baldwin Ave, Arcadia, CA 91007",
+  // [day, hours]. Lunch and dinner are separate windows.
+  hours: [
+    ["Tue – Fri", "11am – 2:30pm · 4 – 8pm"],
+    ["Sat – Sun", "11:30am – 2:30pm · 4 – 7pm"],
+    ["Monday", "Closed"],
+  ],
+  phone: "(808) 746-4983",
   email: "unrealpoke808@gmail.com",
   links: {
     order:     "https://unrealpoke.square.site/s/order",
@@ -448,10 +467,10 @@ document.querySelectorAll("[data-link]").forEach(a => {
 });
 const todo = t => `<span class="todo">${t}</span>`;
 document.getElementById("v-address").innerHTML = INFO.address || todo("Add address (Arcadia, CA)");
-document.getElementById("v-hours").innerHTML = INFO.hours.length ? INFO.hours.join("<br>") : todo("Add hours");
+document.getElementById("v-hours").innerHTML = INFO.hours.length ? INFO.hours.map(([d, h]) => `<div class="hrs"><b>${d}</b><span>${h.split(" · ").join("<br>")}</span></div>`).join("") : todo("Add hours");
 document.getElementById("v-phone").innerHTML = INFO.phone ? `<a href="tel:${INFO.phone.replace(/\D/g,"")}">${INFO.phone}</a>` : todo("Add phone");
 document.getElementById("v-email").textContent = INFO.email.toUpperCase();
-document.getElementById("v-map").href = "https://maps.google.com/?q=" + encodeURIComponent(INFO.address || "Unreal Poke Arcadia CA");
+document.getElementById("v-map").href = "https://maps.google.com/?q=" + encodeURIComponent("Unreal Poke, " + (INFO.address || "Arcadia CA"));
 document.getElementById("yr").textContent = new Date().getFullYear();
 
 const words = ["Shoyu Ahi","Poke Bombs","Lau Lau","Kalua Pork","Loco Moco","Musubi","Lomi Lomi Salmon","Bluefin Limu","Catering"];
