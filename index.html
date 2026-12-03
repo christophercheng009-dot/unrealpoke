@@ -175,10 +175,22 @@
   .visit h2{font-size:clamp(2.2rem,4vw,3.2rem);margin:14px 0 30px}
   .row{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
   .row dd{overflow-wrap:anywhere}
-  .hrs{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  .hrs b{font-weight:600}
-  .hrs{margin-bottom:8px}
-  .hrs span{color:#3a3530;text-align:right}
+  .row.full{grid-template-columns:1fr;gap:10px}
+  .hours-dt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .hours-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.97rem}
+  .hours-tbl th{font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:4px 0 6px}
+  .hours-tbl td{padding:10px 0;border-top:1px solid var(--line);white-space:nowrap}
+  .hours-tbl td:first-child{font-weight:600;width:30%;position:relative}
+  .hours-tbl td:not(:first-child){color:#3a3530}
+  .hours-tbl td.closed{color:var(--muted)}
+  .hours-tbl tr.today td{color:var(--red)}
+  .hours-tbl tr.today td:first-child::before{content:"";position:absolute;left:-14px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--red)}
+  .status{display:inline-flex;align-items:center;gap:7px;font-size:.74rem;font-weight:600;letter-spacing:0;text-transform:none;padding:4px 11px;border-radius:999px;background:#eef6ee;color:#2f6b3a}
+  .hours-tbl td:nth-child(2),.hours-tbl th:nth-child(2){padding-right:14px}
+  .hours-tbl td:last-child:not(.closed),.hours-tbl th:last-child{text-align:right}
+  @media(max-width:520px){.hours-tbl{font-size:.88rem}.hours-tbl td:first-child{width:auto;padding-right:10px}}
+  .status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+  .status.shut{background:#f6ecea;color:var(--red-dk)}
   @media(max-width:520px){.row{grid-template-columns:1fr;gap:4px}}
   .row dt{font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
   .visit .photo{background:url(images/drop2.jpg) center/cover;min-height:480px}
@@ -355,7 +367,7 @@
         <h2>Come grab a bowl.</h2>
         <dl>
           <div class="row"><dt>Location</dt><dd id="v-address"></dd></div>
-          <div class="row"><dt>Hours</dt><dd id="v-hours"></dd></div>
+          <div class="row full"><dt class="hours-dt"><span>Hours</span><span class="status" id="v-status" hidden></span></dt><dd id="v-hours"></dd></div>
           <div class="row"><dt>Phone</dt><dd id="v-phone"></dd></div>
           <div class="row"><dt>Email</dt><dd><a data-link="email" href="#" id="v-email"></a></dd></div>
         </dl>
@@ -399,12 +411,16 @@
 /* ======== EDIT BUSINESS INFO HERE ======== */
 const INFO = {
   address: "1019 S Baldwin Ave, Arcadia, CA 91007",
-  // [day, hours]. Lunch and dinner are separate windows.
-  hours: [
-    ["Tue – Fri", "11am – 2:30pm · 4 – 8pm"],
-    ["Sat – Sun", "11:30am – 2:30pm · 4 – 7pm"],
-    ["Monday", "Closed"],
-  ],
+  // Hours per day, 24h clock: [lunch, dinner]. Leave a day as [] if closed.
+  hours: {
+    Mon: [],
+    Tue: [["11:00", "14:30"], ["16:00", "20:00"]],
+    Wed: [["11:00", "14:30"], ["16:00", "20:00"]],
+    Thu: [["11:00", "14:30"], ["16:00", "20:00"]],
+    Fri: [["11:00", "14:30"], ["16:00", "20:00"]],
+    Sat: [["11:30", "14:30"], ["16:00", "19:00"]],
+    Sun: [["11:30", "14:30"], ["16:00", "19:00"]],
+  },
   phone: "(808) 746-4983",
   email: "unrealpoke808@gmail.com",
   links: {
@@ -467,7 +483,46 @@ document.querySelectorAll("[data-link]").forEach(a => {
 });
 const todo = t => `<span class="todo">${t}</span>`;
 document.getElementById("v-address").innerHTML = INFO.address || todo("Add address (Arcadia, CA)");
-document.getElementById("v-hours").innerHTML = INFO.hours.length ? INFO.hours.map(([d, h]) => `<div class="hrs"><b>${d}</b><span>${h.split(" · ").join("<br>")}</span></div>`).join("") : todo("Add hours");
+(function renderHours() {
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const ORDER = ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"];
+  const fmt = t => { let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + (m ? ":" + String(m).padStart(2, "0") : "") + ap; };
+  const range = w => w ? `${fmt(w[0])}–${fmt(w[1])}` : "";
+  // current time in Arcadia
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const today = DAYS[now.getDay()];
+  // group consecutive days with identical hours
+  const groups = [];
+  for (const d of ORDER) {
+    const key = JSON.stringify(INFO.hours[d] || []);
+    const g = groups[groups.length - 1];
+    if (g && g.key === key) g.days.push(d); else groups.push({ key, days: [d], win: INFO.hours[d] || [] });
+  }
+  const rows = groups.map(g => {
+    const label = g.days.length > 1 ? `${g.days[0]}–${g.days[g.days.length - 1]}` : g.days[0];
+    const cells = g.win.length ? `<td>${range(g.win[0])}</td><td>${range(g.win[1])}</td>` : `<td class="closed" colspan="2">Closed</td>`;
+    return `<tr class="${g.days.includes(today) ? "today" : ""}" ${g.days.includes(today) ? 'title="Today"' : ""}><td>${label}</td>${cells}</tr>`;
+  }).join("");
+  document.getElementById("v-hours").innerHTML = `<table class="hours-tbl"><thead><tr><th></th><th>Lunch</th><th>Dinner</th></tr></thead><tbody>${rows}</tbody></table>`;
+  // open / closed status
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toM = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const win = INFO.hours[today] || [];
+  const open = win.find(w => mins >= toM(w[0]) && mins < toM(w[1]));
+  const next = win.find(w => mins < toM(w[0]));
+  const st = document.getElementById("v-status");
+  st.hidden = false;
+  if (open) { st.textContent = `Open now · until ${fmt(open[1])}`; }
+  else {
+    st.classList.add("shut");
+    if (next) st.textContent = `Closed · opens ${fmt(next[0])}`;
+    else {
+      let i = now.getDay(), n = null;
+      for (let k = 1; k <= 7 && !n; k++) { const d = DAYS[(i + k) % 7]; if ((INFO.hours[d] || []).length) n = [d, INFO.hours[d][0][0], k]; }
+      st.textContent = n ? `Closed · opens ${n[2] === 1 ? "tomorrow" : n[0]} ${fmt(n[1])}` : "Closed";
+    }
+  }
+})();
 document.getElementById("v-phone").innerHTML = INFO.phone ? `<a href="tel:${INFO.phone.replace(/\D/g,"")}">${INFO.phone}</a>` : todo("Add phone");
 document.getElementById("v-email").textContent = INFO.email.toUpperCase();
 document.getElementById("v-map").href = "https://maps.google.com/?q=" + encodeURIComponent("Unreal Poke, " + (INFO.address || "Arcadia CA"));
