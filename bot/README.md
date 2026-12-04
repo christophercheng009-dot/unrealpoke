@@ -4,13 +4,19 @@ Finds restaurants within a radius, looks at their Google profile, Yelp page and 
 website, grades the site on the 23-point checklist, and ranks them by how much they'd
 benefit from a new site. Output is a clickable report showing **what each site doesn't have**.
 
-## Setup (once)
+## Easiest way (Mac)
+
+Double-click **`Scan Restaurants.command`**. The first run installs what it needs and asks for your
+Google key; after that it just asks for an area and radius, then opens the report.
+(If macOS blocks it the first time: right-click → Open → Open.) Needs Python 3 (python.org).
+
+## Setup by hand (any computer)
 
 ```bash
 cd bot
 pip install -r requirements.txt
 python -m playwright install chromium   # real phone/desktop testing + screenshots
-cp .env.example .env                    # then paste in your API keys
+cp .env.example .env                    # then paste in your API key
 ```
 
 API keys (optional but recommended):
@@ -48,6 +54,9 @@ Instead of 23 ❌s, each one gets "why they need a site" talking points built fr
 OpenStreetMap are marked "Google the name before reaching out", because OSM often lacks websites.
 
 To list only these: `python scan.py --location "Arcadia, CA" --radius 2 --only no-site`
+
+Chains and franchises are skipped automatically (`--include-chains` keeps them). Sites that block
+automated visits are listed under "Couldn't check" for you to look at by hand.
 
 Useful flags: `--no-render` (faster, no browser; less accurate on checks 2, 3, 13),
 `--max-google-calls 40` (cost cap), `--osm always` (add OpenStreetMap results on top of Google).
