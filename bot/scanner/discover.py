@@ -55,13 +55,15 @@ def geocode(query: str) -> tuple[float, float]:
         return float(m.group(1)), float(m.group(2))
     key = os.environ.get("GOOGLE_PLACES_API_KEY")
     if key:
-        r = requests.get("https://maps.googleapis.com/maps/api/geocode/json",
-                         params={"address": query, "key": key}, timeout=20)
-        data = r.json()
-        if data.get("results"):
-            loc = data["results"][0]["geometry"]["location"]
-            return loc["lat"], loc["lng"]
-        log(f"  Google geocoding gave no result ({data.get('status')}); trying OpenStreetMap")
+        # Places Text Search resolves "Arcadia, CA" with the same API the scan uses,
+        # so no separate Geocoding API needs enabling.
+        r = requests.post("https://places.googleapis.com/v1/places:searchText",
+                          json={"textQuery": query, "pageSize": 1},
+                          headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.location"}, timeout=20)
+        loc = (r.json().get("places") or [{}])[0].get("location") if r.status_code == 200 else None
+        if loc:
+            return loc["latitude"], loc["longitude"]
+        log(f"  Google couldn't place {query!r} (HTTP {r.status_code}); trying OpenStreetMap")
     r = requests.get("https://nominatim.openstreetmap.org/search",
                      params={"q": query, "format": "json", "limit": 1},
                      headers={"User-Agent": UA}, timeout=20)

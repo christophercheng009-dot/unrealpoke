@@ -124,11 +124,12 @@ class Renderer:
             ctx = self.browser.new_context(**opts)
             page = ctx.new_page()
             try:
-                page.goto(url, wait_until="load", timeout=45000)
-                try:
-                    page.wait_for_load_state("networkidle", timeout=8000)
-                except Exception:
-                    pass
+                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                for state, ms in (("load", 15000), ("networkidle", 5000)):
+                    try:
+                        page.wait_for_load_state(state, timeout=ms)
+                    except Exception:
+                        pass  # slow trackers/widgets: measure what's there
                 m = page.evaluate(MEASURE_JS)
                 m["lcp_ms"] = page.evaluate(LCP_JS)
                 if name == "desktop":

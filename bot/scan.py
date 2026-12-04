@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import datetime as dt
 import os
 import re
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
@@ -62,7 +64,7 @@ def main() -> None:
     ap.add_argument("--max-google-calls", type=int, default=40, help="Cap on Google Places requests (cost control)")
     ap.add_argument("--no-render", action="store_true", help="Skip real-browser phone/desktop checks (faster)")
     ap.add_argument("--no-yelp-details", action="store_true", help="Skip per-business Yelp lookups (fewer API calls)")
-    ap.add_argument("--workers", type=int, default=8, help="Parallel site fetches when not rendering")
+    ap.add_argument("--workers", type=int, default=8, help="Sites checked at once (max 4 with browser rendering)")
     ap.add_argument("--only", choices=["all", "no-site", "has-site"], default="all",
                     help="Keep only restaurants without a real website, or only those with one")
     ap.add_argument("--out", help="Output folder (default reports/<location>-<date>)")
@@ -78,7 +80,16 @@ def main() -> None:
             log("  (no GOOGLE_PLACES_API_KEY set: Google listing checks are skipped)")
         if not os.environ.get("YELP_API_KEY"):
             log("  (no YELP_API_KEY set: Yelp listing checks are skipped)")
-        rests += discover(lat, lng, radius_m, args.osm, args.max_google_calls, not args.no_yelp_details)
+        # Cache today's search so re-running (e.g. after a crash) doesn't pay Google again.
+        cache = here / "reports" / ".cache" / f"{lat:.4f}_{lng:.4f}_{int(radius_m)}_{args.osm}_{dt.date.today():%Y%m%d}.json"
+        if cache.exists():
+            found = [Restaurant(**d) for d in json.loads(cache.read_text())]
+            log(f"  Using today's saved search results ({len(found)} places); delete {cache} to search again")
+        else:
+            found = discover(lat, lng, radius_m, args.osm, args.max_google_calls, not args.no_yelp_details)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps([r.to_dict() for r in found]))
+        rests += found
         meta.update(location=args.location, lat=lat, lng=lng, radius_m=round(radius_m))
     for i, u in enumerate(args.url):
         name = args.name[i] if i < len(args.name) else urlparse(u if "//" in u else "//" + u).netloc
@@ -103,22 +114,44 @@ def main() -> None:
     log(f"Auditing {len(rests)} restaurants → {out}")
 
     audits = []
-    if args.no_render:
-        def job(ix_r):
-            ix, r = ix_r
-            a = audit(r, None, f"{ix:03d}-{slugify(r.name)}")
-            log(f"  [{ix + 1}/{len(rests)}] {r.name}: site {a.site_score}, opportunity {a.opportunity}")
-            return a
-        with ThreadPoolExecutor(args.workers) as ex:
+    done = [0]
+    lock = threading.Lock()
+    local = threading.local()
+    renderers: list[Renderer] = []
+
+    def job(ix_r):
+        ix, r = ix_r
+        rd = None
+        if not args.no_render:
+            rd = getattr(local, "rd", None)
+            if rd is None:  # one browser per worker thread
+                rd = local.rd = Renderer(out / "screenshots").__enter__()
+                with lock:
+                    renderers.append(rd)
+                    if not rd.available and len(renderers) == 1:
+                        log(f"  Browser checks off: {rd.reason}")
+        try:
+            a = audit(r, rd, f"{ix:03d}-{slugify(r.name)}")
+        except Exception as e:  # never let one weird site kill the whole scan
+            from scanner.audit import _finish_no_site
+            from scanner.models import Audit
+            a = _finish_no_site(Audit(restaurant=r, site_url=r.website), "down", f"audit failed: {type(e).__name__}")
+        with lock:
+            done[0] += 1
+            tag = "" if a.has_site else f" [{a.site_status}]"
+            log(f"  [{done[0]}/{len(rests)}] {r.name}{tag}: site {a.site_score}, opportunity {a.opportunity}")
+        return a
+
+    workers = args.workers if args.no_render else min(args.workers, 4)
+    try:
+        with ThreadPoolExecutor(workers) as ex:
             audits = list(ex.map(job, enumerate(rests)))
-    else:
-        with Renderer(out / "screenshots") as rd:
-            if not rd.available:
-                log(f"  Browser checks off: {rd.reason}")
-            for ix, r in enumerate(rests):
-                a = audit(r, rd, f"{ix:03d}-{slugify(r.name)}")
-                log(f"  [{ix + 1}/{len(rests)}] {r.name}: site {a.site_score}, opportunity {a.opportunity}")
-                audits.append(a)
+    finally:
+        for rd in renderers:
+            try:
+                rd.__exit__(None, None, None)
+            except Exception:
+                pass  # browsers are cleaned up when the process exits anyway
 
     if args.only == "no-site":
         audits = [a for a in audits if not a.has_site]

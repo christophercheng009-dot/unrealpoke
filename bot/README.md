@@ -17,8 +17,8 @@ API keys (optional but recommended):
 
 | Key | What it adds | Where to get it |
 |---|---|---|
-| `GOOGLE_PLACES_API_KEY` | Best restaurant list, website on file, hours, rating, review count | Google Cloud console → enable **Places API (New)** and **Geocoding API** → Credentials |
-| `YELP_API_KEY` | Yelp rating, reviews, claimed/unclaimed page | Yelp Fusion (docs.developer.yelp.com) |
+| `GOOGLE_PLACES_API_KEY` | Best restaurant list, website on file, hours, rating, review count | Google Cloud console → enable **Places API (New)** → Credentials |
+| `YELP_API_KEY` | Yelp rating, reviews, claimed/unclaimed page (paid; skip it if you like) | Yelp Fusion (docs.developer.yelp.com) |
 
 With no keys it still works using OpenStreetMap, which is free but has fewer places and
 often no website listed.
