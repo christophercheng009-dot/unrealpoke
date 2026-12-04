@@ -49,7 +49,7 @@ class Audit:
     reachable: bool = False
     platform: str = ""
     error: str = ""
-    # has_site | no_site | social_only | ordering_only | down | parked
+    # has_site | no_site | social_only | ordering_only | down | parked | blocked
     site_status: str = "has_site"
     no_site_confidence: str = ""   # high = Google itself has no website on file
     pitch: list[str] = field(default_factory=list)  # tailored talking points for no-site leads
@@ -63,6 +63,11 @@ class Audit:
     @property
     def has_site(self) -> bool:
         return self.site_status == "has_site"
+
+    @property
+    def no_site(self) -> bool:
+        """A lead with no working website of its own (not: a site we just couldn't check)."""
+        return self.site_status in ("no_site", "social_only", "ordering_only", "down", "parked")
 
     @property
     def missing(self) -> list[str]:

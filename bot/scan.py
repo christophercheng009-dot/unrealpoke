@@ -67,6 +67,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8, help="Sites checked at once (max 4 with browser rendering)")
     ap.add_argument("--only", choices=["all", "no-site", "has-site"], default="all",
                     help="Keep only restaurants without a real website, or only those with one")
+    ap.add_argument("--include-chains", action="store_true",
+                    help="Also audit chains/franchises (skipped by default: they won't hire you)")
     ap.add_argument("--out", help="Output folder (default reports/<location>-<date>)")
     args = ap.parse_args()
 
@@ -102,6 +104,12 @@ def main() -> None:
                                         phone=row.get("phone", ""), address=row.get("address", ""), sources=["csv"]))
     if not rests:
         ap.error("Nothing to scan: give --location, --url or --csv")
+    if not args.include_chains and args.location:
+        from scanner.chains import split_chains
+        rests, chains = split_chains(rests)
+        if chains:
+            log(f"  Skipping {len(chains)} chains/franchises (use --include-chains to keep them): "
+                + ", ".join(r.name for r, _ in chains[:12]) + ("…" if len(chains) > 12 else ""))
     if args.limit:
         rests = rests[: args.limit]
     meta["sources"] = sorted({s for r in rests for s in r.sources})
@@ -154,13 +162,13 @@ def main() -> None:
                 pass  # browsers are cleaned up when the process exits anyway
 
     if args.only == "no-site":
-        audits = [a for a in audits if not a.has_site]
+        audits = [a for a in audits if a.no_site]
     elif args.only == "has-site":
         audits = [a for a in audits if a.has_site]
     audits.sort(key=lambda a: (-a.opportunity, a.site_score))
     write_html(audits, out / "report.html", meta)
     write_csv(audits, out / "leads.csv")
-    nosite = [a for a in audits if not a.has_site]
+    nosite = [a for a in audits if a.no_site]
     write_csv(nosite, out / "no_website.csv")
     write_json(audits, out / "leads.json", meta)
     print(f"\nDone. Open {out / 'report.html'}")

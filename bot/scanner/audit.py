@@ -58,6 +58,15 @@ STREET = (r"\b\d{2,6}\s+([NSEW]\.?\s+)?[A-Za-z0-9.' -]{2,40}\s(st|street|ave|ave
           r"trl|trail)\b\.?")
 
 
+BLOCK_CODES = (401, 403, 429, 503)
+CHALLENGE_RX = re.compile(r"just a moment|cf-chl|cf_chl|attention required|captcha|access denied|are you a robot|"
+                          r"ddos protection|checking your browser|request unsuccessful|incapsula|perimeterx", re.I)
+
+
+def looks_blocked(status: int, html: str) -> bool:
+    return status in BLOCK_CODES or (len(html) < 20000 and bool(CHALLENGE_RX.search(html[:20000])))
+
+
 @dataclass
 class Page:
     url: str
@@ -642,7 +651,8 @@ def score(a: Audit) -> None:
     rating = a.restaurant.google.get("rating") or a.restaurant.yelp.get("rating") or 0
     busy = min(reviews, 1000) / 1000 * 12 + (6 if rating >= 4.3 else 3 if rating >= 4.0 else 0)
     listing = sum(2 for c in a.listing_checks if c.status != PASS)
-    a.opportunity = max(0, min(100, round((100 - a.site_score) * 0.8 + busy + listing)))
+    unsure = 15 if a.no_site_confidence == "verify" else 0  # might just be a network blip
+    a.opportunity = max(0, min(100, round((100 - a.site_score) * 0.8 + busy + listing - unsure)))
 
 
 def no_site_pitch(a: Audit) -> list[str]:
@@ -683,10 +693,25 @@ def _finish_no_site(a: Audit, status: str, reason: str) -> Audit:
     # How sure are we there's no site? Google is the source most owners keep up to date.
     if status in ("no_site", "social_only", "ordering_only"):
         a.no_site_confidence = "high" if r.google else "check"
+    elif status == "down" and "unreachable" in reason:
+        a.no_site_confidence = "verify"  # could be our network, not their site
     a.checks = no_site_checks(reason)
     a.listing_checks = listing_checks(r)
     a.pitch = no_site_pitch(a)
     score(a)
+    return a
+
+
+def _finish_blocked(a: Audit, status: int) -> Audit:
+    from .checklist import CHECKLIST
+    a.site_status = "blocked"
+    a.error = f"site blocked the scanner (HTTP {status})"
+    a.checks = [CheckResult(n, t, g, MANUAL, "Couldn't check: the site blocks automated visits", "", w)
+                for n, t, g, w in CHECKLIST]
+    a.listing_checks = listing_checks(a.restaurant)
+    a.pitch = ["Couldn't check this site automatically (it blocks bots). Open it on your phone and grade it by hand"]
+    a.site_score = 0
+    a.opportunity = 0
     return a
 
 
@@ -704,12 +729,18 @@ def audit(r: Restaurant, renderer=None, slug="site") -> Audit:
         p = fetch(r.website)
     except requests.RequestException as e:
         return _finish_no_site(a, "down", f"site unreachable: {type(e).__name__}")
-    if p.status >= 500 or p.status in (404, 410):
+    # A bot wall or rate limit: respect it. Don't retry or try to get around it; flag it for a human.
+    blocked = looks_blocked(p.status, p.html)
+    if not blocked and (p.status >= 500 or p.status in (404, 410)):
         return _finish_no_site(a, "down", f"site returns HTTP {p.status}")
-    a.final_url, a.reachable = p.final_url, p.status < 400
+    a.final_url = p.final_url
     a.platform = detect_platform(p)
-    if renderer and renderer.available and p.status < 400:
+    if blocked:
+        return _finish_blocked(a, p.status)
+    a.reachable = p.status < 400
+    if renderer and renderer.available:
         p.render = renderer.measure(p.final_url, slug)
+    if p.render:
         a.rendered = "error" not in p.render.get("phone", {"error": 1})
         dom = p.render.get("desktop", {}).pop("html", None)
         if dom:

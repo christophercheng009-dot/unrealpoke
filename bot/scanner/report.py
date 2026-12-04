@@ -14,7 +14,8 @@ E = html.escape
 
 
 STATUS_LABEL = {"has_site": "Has website", "no_site": "No website", "social_only": "Social page only",
-                "ordering_only": "Ordering page only", "down": "Website down", "parked": "Domain expired/parked"}
+                "ordering_only": "Ordering page only", "down": "Website down", "parked": "Domain expired/parked",
+                "blocked": "Couldn't check"}
 
 
 def write_csv(audits: list[Audit], path: Path) -> None:
@@ -50,7 +51,11 @@ def _card(a: Audit, i: int) -> str:
     rows = []
     group = None
     shown = a.checks + a.listing_checks
-    if not a.has_site:  # 23 identical ❌ rows add nothing; collapse them
+    if a.site_status == "blocked":
+        rows.append('<tr class="manual"><td>👀</td><td><b>Checks 1–23</b></td>'
+                    '<td>Not checked: the site blocks automated visits.</td></tr>')
+        shown = a.listing_checks
+    elif not a.has_site:  # 23 identical ❌ rows add nothing; collapse them
         rows.append('<tr class="fail"><td>❌</td><td><b>Checks 1–23</b></td>'
                     '<td>Nothing to check: there is no working website of their own.</td></tr>')
         shown = a.listing_checks
@@ -77,6 +82,9 @@ def _card(a: Audit, i: int) -> str:
     if a.no_site_confidence == "check":
         note += ('<p class="muted">Only OpenStreetMap was checked, which often lacks websites. '
                  'Google the name before reaching out.</p>')
+    elif a.no_site_confidence == "verify":
+        note += ('<p class="muted">The scanner couldn\'t connect. Open the site yourself before pitching: '
+                 'it may be a temporary or network problem.</p>')
     elif a.no_site_confidence == "high":
         note += '<p class="muted">Confirmed: their Google profile has no real website on file.</p>' 
     if a.platform:
@@ -96,7 +104,7 @@ def _card(a: Audit, i: int) -> str:
     <p class="links">{" · ".join(links)}</p>
     {note}
     <div class="cols">
-      <div><h3>{"Why they need a site" if not a.has_site else "What the site doesn't have"}</h3><ul class="missing">{miss_html}</ul>{f'<div class="shots">{shots}</div>' if shots else ''}</div>
+      <div><h3>{"Why they need a site" if a.no_site else "What the site doesn't have" if a.has_site else "Note"}</h3><ul class="missing">{miss_html}</ul>{f'<div class="shots">{shots}</div>' if shots else ''}</div>
       <div><h3>Full checklist</h3><table>{''.join(rows)}</table></div>
     </div>
   </div>
@@ -105,8 +113,9 @@ def _card(a: Audit, i: int) -> str:
 
 def write_html(audits: list[Audit], path: Path, meta: dict) -> None:
     n = len(audits)
-    nosite = [a for a in audits if not a.has_site]
+    nosite = [a for a in audits if a.no_site]
     withsite = [a for a in audits if a.has_site]
+    blocked = [a for a in audits if a.site_status == "blocked"]
     no_site = len(nosite)
     hot = sum(1 for a in audits if a.opportunity >= 60)
     head = ('<div class="head"><span>Opportunity</span><span>Restaurant</span><span>Site score</span>'
@@ -120,6 +129,10 @@ def write_html(audits: list[Audit], path: Path, meta: dict) -> None:
     if withsite:
         cards += (f'<h2 class="sec" data-sec>Has a website ({len(withsite)})</h2>' + head.format("Biggest gaps")
                   + "".join(_card(a, i + len(nosite)) for i, a in enumerate(withsite)))
+    if blocked:
+        cards += (f'<h2 class="sec" data-sec>Couldn\'t check ({len(blocked)})</h2>'
+                  '<p class="muted" data-sec>These sites block automated visits. Open them on your phone and judge by eye.</p>'
+                  + head.format("Note") + "".join(_card(a, i + len(nosite) + len(withsite)) for i, a in enumerate(blocked)))
     when = dt.datetime.now().strftime("%b %d, %Y %H:%M")
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
