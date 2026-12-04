@@ -63,6 +63,8 @@ def main() -> None:
     ap.add_argument("--no-render", action="store_true", help="Skip real-browser phone/desktop checks (faster)")
     ap.add_argument("--no-yelp-details", action="store_true", help="Skip per-business Yelp lookups (fewer API calls)")
     ap.add_argument("--workers", type=int, default=8, help="Parallel site fetches when not rendering")
+    ap.add_argument("--only", choices=["all", "no-site", "has-site"], default="all",
+                    help="Keep only restaurants without a real website, or only those with one")
     ap.add_argument("--out", help="Output folder (default reports/<location>-<date>)")
     args = ap.parse_args()
 
@@ -118,11 +120,18 @@ def main() -> None:
                 log(f"  [{ix + 1}/{len(rests)}] {r.name}: site {a.site_score}, opportunity {a.opportunity}")
                 audits.append(a)
 
+    if args.only == "no-site":
+        audits = [a for a in audits if not a.has_site]
+    elif args.only == "has-site":
+        audits = [a for a in audits if a.has_site]
     audits.sort(key=lambda a: (-a.opportunity, a.site_score))
     write_html(audits, out / "report.html", meta)
     write_csv(audits, out / "leads.csv")
+    nosite = [a for a in audits if not a.has_site]
+    write_csv(nosite, out / "no_website.csv")
     write_json(audits, out / "leads.json", meta)
     print(f"\nDone. Open {out / 'report.html'}")
+    print(f"{len(nosite)} of {len(audits)} have no real website → {out / 'no_website.csv'}")
     print(f"Top leads:")
     for a in audits[:10]:
         miss = "; ".join(list(dict.fromkeys(a.missing))[:2])

@@ -13,15 +13,20 @@ ICON = {PASS: "✅", WARN: "⚠️", FAIL: "❌", MANUAL: "👀"}
 E = html.escape
 
 
+STATUS_LABEL = {"has_site": "Has website", "no_site": "No website", "social_only": "Social page only",
+                "ordering_only": "Ordering page only", "down": "Website down", "parked": "Domain expired/parked"}
+
+
 def write_csv(audits: list[Audit], path: Path) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["opportunity", "site_score", "name", "address", "distance_m", "phone", "website", "platform",
+        w.writerow(["opportunity", "site_status", "no_site_confidence", "site_score", "name", "address", "distance_m", "phone", "website", "platform",
                     "google_rating", "google_reviews", "yelp_rating", "yelp_reviews", "google_maps", "yelp_url",
                     "failed_checks", "what_site_is_missing"])
         for a in audits:
             r = a.restaurant
-            w.writerow([a.opportunity, a.site_score, r.name, r.address, r.distance_m, r.phone, a.final_url or r.website,
+            w.writerow([a.opportunity, STATUS_LABEL.get(a.site_status, a.site_status), a.no_site_confidence,
+                        a.site_score, r.name, r.address, r.distance_m, r.phone, a.final_url or r.website,
                         a.platform or ("(none)" if a.error else ""), r.google.get("rating"), r.google.get("reviews"),
                         r.yelp.get("rating"), r.yelp.get("reviews"), r.google.get("maps_url", ""), r.yelp.get("url", ""),
                         " ".join(str(c.num) for c in a.checks if c.status == FAIL),
@@ -44,7 +49,12 @@ def _card(a: Audit, i: int) -> str:
     site = a.final_url or r.website
     rows = []
     group = None
-    for c in a.checks + a.listing_checks:
+    shown = a.checks + a.listing_checks
+    if not a.has_site:  # 23 identical ❌ rows add nothing; collapse them
+        rows.append('<tr class="fail"><td>❌</td><td><b>Checks 1–23</b></td>'
+                    '<td>Nothing to check: there is no working website of their own.</td></tr>')
+        shown = a.listing_checks
+    for c in shown:
         if c.group != group:
             group = c.group
             rows.append(f'<tr class="grp"><td colspan="3">{E(group)}</td></tr>')
@@ -63,14 +73,19 @@ def _card(a: Audit, i: int) -> str:
         links.append(f'<a href="{E(r.yelp["url"])}" target="_blank" rel="noopener">Yelp</a>')
     meta = " · ".join(x for x in [E(r.address), E(r.phone), E(r.cuisine),
                                   f"{r.distance_m} m away" if r.distance_m is not None else ""] if x)
-    note = f'<p class="err">⚠️ {E(a.error)}</p>' if a.error else ""
+    note = f'<p class="err">⚠️ {E(STATUS_LABEL.get(a.site_status, ""))}: {E(a.error)}</p>' if a.error else ""
+    if a.no_site_confidence == "check":
+        note += ('<p class="muted">Only OpenStreetMap was checked, which often lacks websites. '
+                 'Google the name before reaching out.</p>')
+    elif a.no_site_confidence == "high":
+        note += '<p class="muted">Confirmed: their Google profile has no real website on file.</p>' 
     if a.platform:
         note += f'<p class="muted">Built with: {E(a.platform)}{"" if a.rendered else " · not rendered in a browser"}</p>'
     return f"""
 <details class="card" id="r{i}">
   <summary>
     <span class="opp">{_badge(a.opportunity, invert=True)}</span>
-    <span class="name">{E(r.name)}<small>{E(site or "no website")}</small></span>
+    <span class="name">{E(r.name)}{"" if a.has_site else f' <i class="pill">{E(STATUS_LABEL[a.site_status])}</i>'}<small>{E(site or "no website")}</small></span>
     <span class="score">{_badge(a.site_score)}</span>
     <span class="rating">{E(str(r.google.get("rating") or r.yelp.get("rating") or "–"))}★
       <small>{E(str(max(r.google.get("reviews") or 0, r.yelp.get("reviews") or 0)))} reviews</small></span>
@@ -81,7 +96,7 @@ def _card(a: Audit, i: int) -> str:
     <p class="links">{" · ".join(links)}</p>
     {note}
     <div class="cols">
-      <div><h3>What the site doesn't have</h3><ul class="missing">{miss_html}</ul>{f'<div class="shots">{shots}</div>' if shots else ''}</div>
+      <div><h3>{"Why they need a site" if not a.has_site else "What the site doesn't have"}</h3><ul class="missing">{miss_html}</ul>{f'<div class="shots">{shots}</div>' if shots else ''}</div>
       <div><h3>Full checklist</h3><table>{''.join(rows)}</table></div>
     </div>
   </div>
@@ -90,9 +105,21 @@ def _card(a: Audit, i: int) -> str:
 
 def write_html(audits: list[Audit], path: Path, meta: dict) -> None:
     n = len(audits)
-    no_site = sum(1 for a in audits if a.error)
+    nosite = [a for a in audits if not a.has_site]
+    withsite = [a for a in audits if a.has_site]
+    no_site = len(nosite)
     hot = sum(1 for a in audits if a.opportunity >= 60)
-    cards = "".join(_card(a, i) for i, a in enumerate(audits))
+    head = ('<div class="head"><span>Opportunity</span><span>Restaurant</span><span>Site score</span>'
+            '<span>Rating</span><span>{}</span></div>')
+    cards = ""
+    if nosite:
+        cards += (f'<h2 class="sec" data-sec>No real website ({len(nosite)})</h2>'
+                  '<p class="muted" data-sec>No site, only a Facebook/Instagram/ordering page, or a dead domain. '
+                  'Sorted by how established they are.</p>' + head.format("Why they need one")
+                  + "".join(_card(a, i) for i, a in enumerate(nosite)))
+    if withsite:
+        cards += (f'<h2 class="sec" data-sec>Has a website ({len(withsite)})</h2>' + head.format("Biggest gaps")
+                  + "".join(_card(a, i + len(nosite)) for i, a in enumerate(withsite)))
     when = dt.datetime.now().strftime("%b %d, %Y %H:%M")
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -116,6 +143,7 @@ summary{{list-style:none;cursor:pointer;padding:12px 14px}}summary::-webkit-deta
 .good{{background:var(--good)}}.mid{{background:var(--mid)}}.bad{{background:var(--bad)}}
 .body{{padding:4px 18px 18px;border-top:1px solid var(--line)}}.links a{{color:#0b57d0}}
 .err{{color:var(--bad);font-weight:600}}
+.sec{{margin:34px 0 4px;font-size:1.25rem}}.pill{{font-style:normal;font-size:.7rem;font-weight:700;background:#fde8e8;color:var(--bad);padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:2px}}
 .cols{{display:grid;grid-template-columns:1fr 1.6fr;gap:24px}}
 .missing li{{margin:4px 0}}
 table{{border-collapse:collapse;width:100%;font-size:.86rem}}td{{border-top:1px solid var(--line);padding:6px;vertical-align:top}}
@@ -137,13 +165,12 @@ tr.fail td:nth-child(2){{color:var(--bad)}}tr.warn td:nth-child(2){{color:var(--
 <b>Site score</b> = how well the site does on the 23-point checklist. Click a row for the details.</p>
 <div class="tools"><input id="q" placeholder="Filter by name, address, platform or missing item…">
 <select id="f"><option value="">All</option><option value="nosite">No website</option><option value="hot">Opportunity ≥ 60</option></select></div>
-<div class="head"><span>Opportunity</span><span>Restaurant</span><span>Site score</span><span>Rating</span><span>Biggest gaps</span></div>
 {cards}
 </div>
 <script>
 const q=document.getElementById('q'),f=document.getElementById('f');
 function run(){{const t=q.value.toLowerCase();document.querySelectorAll('.card').forEach(c=>{{
- const s=c.textContent.toLowerCase(),opp=+c.querySelector('.opp').textContent,nos=/no website|unreachable|just a/.test(s);
+ const s=c.textContent.toLowerCase(),opp=+c.querySelector('.opp').textContent,nos=!!c.querySelector('.pill');
  let ok=!t||s.includes(t);if(f.value==='nosite')ok=ok&&nos;if(f.value==='hot')ok=ok&&opp>=60;c.style.display=ok?'':'none';}});}}
 q.oninput=run;f.onchange=run;
 </script></body></html>"""

@@ -28,9 +28,12 @@ MAP_DOMAINS = ["google.com/maps", "maps.google", "goo.gl/maps", "maps.app.goo.gl
 SOCIAL = {"instagram": "instagram.com", "facebook": "facebook.com", "tiktok": "tiktok.com",
           "x/twitter": ("twitter.com", "x.com/"), "yelp": "yelp.com"}
 # Hosts that mean "this isn't really their own website".
-NOT_A_WEBSITE = ["facebook.com", "instagram.com", "linktr.ee", "yelp.com", "doordash.com", "ubereats.com",
-                 "grubhub.com", "toasttab.com", "order.online", "linkin.bio", "beacons.ai", "tiktok.com",
-                 "google.com", "g.page", "business.site"]
+SOCIAL_HOSTS = ["facebook.com", "fb.com", "instagram.com", "linktr.ee", "linkin.bio", "beacons.ai", "tiktok.com",
+                "yelp.com", "google.com", "g.page", "business.site", "twitter.com", "x.com"]
+ORDERING_HOSTS = ["doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
+                  "seamless.com", "postmates.com", "slicelife.com", "menufy.com", "beyondmenu.com", "clover.com",
+                  "square.site", "hotplate.com", "ezcater.com", "opentable.com", "resy.com"]
+NOT_A_WEBSITE = SOCIAL_HOSTS + ORDERING_HOSTS
 FREE_SUBDOMAINS = ["wixsite.com", "squarespace.com", "weebly.com", "godaddysites.com", "github.io",
                    "wordpress.com", "square.site", "business.site", "blogspot.com", "webflow.io",
                    "netlify.app", "vercel.app", "carrd.co", "site123.me", "jimdosite.com", "mystrikingly.com"]
@@ -87,13 +90,27 @@ def normalize_url(url: str) -> str:
     return url
 
 
-def is_real_website(url: str) -> tuple[bool, str]:
+def classify_url(url: str) -> tuple[str, str]:
+    """-> (site_status, platform host). site_status is has_site / no_site / social_only / ordering_only."""
     if not url:
-        return False, "No website listed anywhere"
+        return "no_site", ""
     host = urlparse(normalize_url(url)).netloc.lower()
-    for bad in NOT_A_WEBSITE:
-        if bad in host:
-            return False, f"'Website' is just a {bad} page"
+    host = host[4:] if host.startswith("www.") else host
+    for bad in SOCIAL_HOSTS:
+        if host == bad or host.endswith("." + bad):
+            return "social_only", bad
+    for bad in ORDERING_HOSTS:
+        if host == bad or host.endswith("." + bad):
+            return "ordering_only", bad
+    return "has_site", host
+
+
+def is_real_website(url: str) -> tuple[bool, str]:
+    status, host = classify_url(url)
+    if status == "no_site":
+        return False, "No website listed anywhere"
+    if status != "has_site":
+        return False, f"'Website' is just a {host} page"
     return True, ""
 
 
@@ -577,10 +594,10 @@ def listing_checks(r: Restaurant, site_host: str = "") -> list[CheckResult]:
         gw = g.get("website", "")
         if not gw:
             issues.append("no website on Google profile")
-        elif site_host and urlparse(normalize_url(gw)).netloc.lower().replace("www.", "") != site_host.replace("www.", ""):
-            real, why = is_real_website(gw)
-            if not real:
-                issues.append(f"Google profile links to {urlparse(normalize_url(gw)).netloc} instead of a real site")
+        elif classify_url(gw)[0] != "has_site":
+            issues.append(f"Google profile's website button goes to {classify_url(gw)[1]}, not a real site")
+        elif site_host and classify_url(gw)[1] != classify_url("https://" + site_host)[1]:
+            issues.append(f"Google profile links to {classify_url(gw)[1]}, a different site than {site_host}")
         if not g.get("hours"):
             issues.append("no hours on Google")
         if g.get("photo_count", 0) < 5:
@@ -588,7 +605,7 @@ def listing_checks(r: Restaurant, site_host: str = "") -> list[CheckResult]:
         st = PASS if not issues else WARN
         rating = f"{g.get('rating') or '-'}★, {g.get('reviews', 0)} reviews"
         out.append(CheckResult(101, "Google Business Profile", "Listings", st,
-                               f"{rating}; " + ("; ".join(issues) or "website, hours and photos present"),
+                               f"{rating}; " + ("; ".join(issues) or "hours and photos present"),
                                "Google profile: " + "; ".join(issues) if issues else "", 1))
     y = r.yelp
     if y:
@@ -628,26 +645,67 @@ def score(a: Audit) -> None:
     a.opportunity = max(0, min(100, round((100 - a.site_score) * 0.8 + busy + listing)))
 
 
+def no_site_pitch(a: Audit) -> list[str]:
+    """Talking points for a restaurant without a real website, built from what they DO have."""
+    r, st = a.restaurant, a.site_status
+    host = classify_url(r.website)[1]
+    g, y = r.google, r.yelp
+    reviews = max(g.get("reviews") or 0, y.get("reviews") or 0)
+    rating = g.get("rating") or y.get("rating")
+    out = []
+    if st == "no_site":
+        out.append("No website at all: anyone who searches for them only gets a map listing, with no menu, "
+                   "story or 'Order Now' button they control")
+    elif st == "social_only":
+        out.append(f"Their only 'website' is a {host} page: many people can't browse it without logging in, "
+                   "it looks unofficial, and they don't own it")
+    elif st == "ordering_only":
+        out.append(f"Their 'website' is a {host} ordering page: they pay commission on every order and the "
+                   "platform keeps the customer relationship, with no story, photos or catering info of their own")
+    elif st == "down":
+        out.append(f"Their website ({r.website}) doesn't load ({a.error}): customers clicking it from Google hit an error")
+    elif st == "parked":
+        out.append(f"Their web address ({r.website}) has expired or is parked: Google sends customers to a dead page")
+    if rating and reviews >= 50:
+        out.append(f"Strong reputation ({rating}★ from {reviews} reviews) but nowhere of their own to send those customers")
+    if g and not g.get("hours"):
+        out.append("No hours on their Google listing either")
+    if st in ("no_site", "social_only", "ordering_only"):
+        out.append("Missing every must-have from the checklist: menu page, tap-to-call, directions, "
+                   "own domain, photos, Google-readable hours")
+    return out
+
+
+def _finish_no_site(a: Audit, status: str, reason: str) -> Audit:
+    r = a.restaurant
+    a.site_status = status
+    a.error = reason
+    # How sure are we there's no site? Google is the source most owners keep up to date.
+    if status in ("no_site", "social_only", "ordering_only"):
+        a.no_site_confidence = "high" if r.google else "check"
+    a.checks = no_site_checks(reason)
+    a.listing_checks = listing_checks(r)
+    a.pitch = no_site_pitch(a)
+    score(a)
+    return a
+
+
 def audit(r: Restaurant, renderer=None, slug="site") -> Audit:
     a = Audit(restaurant=r, site_url=r.website)
-    real, why = is_real_website(r.website)
-    if not real:
-        a.error = why
-        a.checks = no_site_checks(why)
-        a.listing_checks = listing_checks(r)
-        score(a)
-        return a
+    # If Google lists only a Facebook page but OSM knows a real site, prefer the real one.
+    alt = r.google.get("website") if r.google else ""
+    if classify_url(r.website)[0] != "has_site" and alt and classify_url(alt)[0] == "has_site":
+        r.website = alt
+    status, host = classify_url(r.website)
+    if status != "has_site":
+        return _finish_no_site(a, status, "No website listed anywhere" if status == "no_site"
+                               else f"'Website' is just a {host} page")
     try:
         p = fetch(r.website)
     except requests.RequestException as e:
-        a.error = f"Site unreachable: {type(e).__name__}"
-        a.checks = no_site_checks(a.error)
-        for c in a.checks:
-            if c.num == 18:
-                c.missing = "Site is down or unreachable"
-        a.listing_checks = listing_checks(r)
-        score(a)
-        return a
+        return _finish_no_site(a, "down", f"site unreachable: {type(e).__name__}")
+    if p.status >= 500 or p.status in (404, 410):
+        return _finish_no_site(a, "down", f"site returns HTTP {p.status}")
     a.final_url, a.reachable = p.final_url, p.status < 400
     a.platform = detect_platform(p)
     if renderer and renderer.available and p.status < 400:
@@ -662,5 +720,7 @@ def audit(r: Restaurant, renderer=None, slug="site") -> Audit:
         a.screenshots = {k: v.get("screenshot") for k, v in p.render.items() if v.get("screenshot")}
     a.checks = run_checks(p, r)
     a.listing_checks = listing_checks(r, p.host)
+    if any(c.num == 18 and c.status == FAIL and "parked" in c.detail for c in a.checks):
+        return _finish_no_site(a, "parked", "domain is parked / expired")
     score(a)
     return a

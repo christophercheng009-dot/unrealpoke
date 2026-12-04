@@ -32,6 +32,23 @@ python scan.py --url https://christophercheng009-dot.github.io/unrealpoke/ --nam
 python scan.py --csv my_list.csv          # columns: name, website, phone, address
 ```
 
+### Restaurants with no website
+
+These are usually the best leads, so they get their own section at the top of the report and their
+own `no_website.csv`. It covers:
+
+- **No website**: nothing on Google, Yelp or OpenStreetMap
+- **Social page only**: their "website" is Facebook, Instagram, Linktree, Yelp, etc.
+- **Ordering page only**: their "website" is DoorDash, Toast, ChowNow, Square, etc.
+- **Website down / domain expired**: the link on Google is dead or parked
+
+Instead of 23 ❌s, each one gets "why they need a site" talking points built from what they *do* have
+(e.g. "4.6★ from 812 reviews but nowhere of their own to send those customers").
+"Confirmed" means Google itself has no real website on file; places found only through
+OpenStreetMap are marked "Google the name before reaching out", because OSM often lacks websites.
+
+To list only these: `python scan.py --location "Arcadia, CA" --radius 2 --only no-site`
+
 Useful flags: `--no-render` (faster, no browser; less accurate on checks 2, 3, 13),
 `--max-google-calls 40` (cost cap), `--osm always` (add OpenStreetMap results on top of Google).
 
