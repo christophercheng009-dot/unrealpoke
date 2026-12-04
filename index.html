@@ -432,6 +432,10 @@ const INFO = {
   }
 };
 
+/* Visitor stats (GoatCounter: free, no cookies). Sign up at goatcounter.com and
+   put your site code here, e.g. "unrealpoke". Leave "" to turn stats off. */
+const ANALYTICS = { goatcounter: "" };
+
 const MENU = {
   "Current Flavors": [
     ["Premium ʻAhi Garlic Crunch", "ʻAhi tossed with crispy garlic, onion and green onion", null, "GF"],
@@ -481,6 +485,25 @@ document.querySelectorAll("[data-link]").forEach(a => {
   if (k === "email") { a.href = "mailto:" + INFO.email; return; }
   a.href = INFO.links[k]; a.target = "_blank"; a.rel = "noopener";
 });
+// Visitor stats: page views, plus which buttons people tap (Order, Call, Directions, ...)
+if (ANALYTICS.goatcounter) {
+  const gc = document.createElement("script");
+  gc.async = true;
+  gc.src = "https://gc.zgo.at/count.js";
+  gc.dataset.goatcounter = `https://${ANALYTICS.goatcounter}.goatcounter.com/count`;
+  document.head.appendChild(gc);
+  const LABELS = { order: "Order online", catering: "Catering inquiry", hotplate: "Hotplate drops", instagram: "Instagram", facebook: "Facebook", email: "Email" };
+  document.addEventListener("click", e => {
+    const a = e.target.closest("a");
+    if (!a || !window.goatcounter || !window.goatcounter.count) return;
+    let name = null;
+    if (a.dataset.link) name = LABELS[a.dataset.link] || a.dataset.link;
+    else if (a.id === "v-map") name = "Get directions";
+    else if (a.href.startsWith("tel:")) name = "Call";
+    if (name) window.goatcounter.count({ path: "click-" + name.toLowerCase().replace(/\s+/g, "-"), title: "Click: " + name, event: true });
+  });
+}
+
 const todo = t => `<span class="todo">${t}</span>`;
 document.getElementById("v-address").innerHTML = INFO.address || todo("Add address (Arcadia, CA)");
 (function renderHours() {
