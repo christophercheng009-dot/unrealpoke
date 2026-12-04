@@ -1,16 +1,30 @@
-# Restaurant site scanner
+# Restaurant Scout
+
+Finds local restaurants with no website or a weak one, so you know who to pitch.
+
+Pick an area on the map (search, click, or drag the circle; drag the white dot to resize it),
+press **Start scan**, and watch the radar sweep while each restaurant is graded live on the map.
+Then browse the leads: why each one needs a site, phone/desktop screenshots, the full 23-point
+checklist, links to their Google listing, and a tracker for who you've contacted.
+
+## Open the app (Mac)
+
+Double-click **`Restaurant Scout.command`**. The first run installs what it needs (a few minutes);
+after that it opens straight into the app. Keep the small Terminal window open while you use it;
+close it to quit. (If macOS blocks it the first time: right-click → Open → Open.) Needs Python 3.
+
+Add your Google key under **Settings** in the app. It's stored only on your computer.
+
+On Windows/Linux: `pip install -r requirements.txt`, `python -m playwright install chromium`,
+then `python app.py`.
+
+## What it checks
 
 Finds restaurants within a radius, looks at their Google profile, Yelp page and their own
 website, grades the site on the 23-point checklist, and ranks them by how much they'd
 benefit from a new site. Output is a clickable report showing **what each site doesn't have**.
 
-## Easiest way (Mac)
-
-Double-click **`Scan Restaurants.command`**. The first run installs what it needs and asks for your
-Google key; after that it just asks for an area and radius, then opens the report.
-(If macOS blocks it the first time: right-click → Open → Open.) Needs Python 3 (python.org).
-
-## Setup by hand (any computer)
+## Command-line version
 
 ```bash
 cd bot

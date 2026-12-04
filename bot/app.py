@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Restaurant Scout: the desktop app.
+
+Runs a small private web server on this computer (127.0.0.1 only) and opens the app
+in its own window. Nothing is reachable from other computers.
+
+    python app.py            # opens the app
+    python app.py --no-open  # just start the server
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+import requests
+
+from scanner import discover as disc
+from scanner.pipeline import REPORTS, ROOT, Cancelled, load_env, run_scan, save_env
+
+UI = ROOT / "ui"
+UA = "RestaurantScout/1.0 (local restaurant website audit tool)"
+
+
+# ---------------------------------------------------------------- scan job
+class Job:
+    def __init__(self):
+        self.events: list[dict] = []
+        self.cond = threading.Condition()
+        self.cancel = threading.Event()
+        self.running = False
+        self.id = 0
+
+    def emit(self, kind: str, data: dict) -> None:
+        with self.cond:
+            self.events.append({"i": len(self.events), "kind": kind, **data})
+            self.cond.notify_all()
+
+    def start(self, opts: dict) -> bool:
+        with self.cond:
+            if self.running:
+                return False
+            self.events, self.running = [], True
+            self.cancel = threading.Event()
+            self.id += 1
+        threading.Thread(target=self._run, args=(opts,), daemon=True).start()
+        return True
+
+    def _run(self, opts):
+        try:
+            run_scan(opts, self.emit, self.cancel)
+        except Cancelled:
+            self.emit("log", {"msg": "Scan stopped. Results so far were saved."})
+        except Exception as e:  # show the problem in the app instead of a stack trace
+            self.emit("error", {"msg": f"{type(e).__name__}: {e}"})
+        finally:
+            with self.cond:
+                self.running = False
+                self.events.append({"i": len(self.events), "kind": "end"})
+                self.cond.notify_all()
+
+
+JOB = Job()
+
+
+# ---------------------------------------------------------------- helpers
+_last_nominatim = [0.0]
+_nom_lock = threading.Lock()
+
+
+def nominatim(path: str, params: dict):
+    """Free OpenStreetMap lookups for moving the map around (no Google charge).
+    Their policy is max 1 request/second, so calls are spaced out."""
+    with _nom_lock:
+        wait = 1.05 - (time.time() - _last_nominatim[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_nominatim[0] = time.time()
+        r = requests.get(f"https://nominatim.openstreetmap.org/{path}", params={**params, "format": "json"},
+                         headers={"User-Agent": UA, "Accept-Language": "en"}, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+def short_label(addr: dict, fallback: str = "") -> str:
+    city = addr.get("city") or addr.get("town") or addr.get("village") or addr.get("suburb") or addr.get("county")
+    state = addr.get("state", "")
+    abbrev = {"California": "CA", "New York": "NY", "Texas": "TX", "Washington": "WA", "Nevada": "NV",
+              "Oregon": "OR", "Arizona": "AZ", "Hawaii": "HI", "Florida": "FL", "Illinois": "IL"}.get(state, state)
+    hood = addr.get("neighbourhood") or addr.get("suburb")
+    parts = [p for p in [hood if hood and hood != city else None, city, abbrev] if p]
+    return ", ".join(parts) or fallback
+
+
+def list_scans() -> list[dict]:
+    out = []
+    if not REPORTS.exists():
+        return out
+    for d in REPORTS.iterdir():
+        f = d / "leads.json"
+        if not f.exists():
+            continue
+        try:
+            data = json.loads(f.read_text())
+        except json.JSONDecodeError:
+            continue
+        m, res = data.get("meta", {}), data.get("results", [])
+        out.append({
+            "id": d.name, "location": m.get("location", d.name), "lat": m.get("lat"), "lng": m.get("lng"),
+            "radius_m": m.get("radius_m"), "when": m.get("finished") or m.get("started")
+            or time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(f.stat().st_mtime)),
+            "count": len(res),
+            "no_site": sum(1 for a in res if a.get("site_status") in ("no_site", "social_only", "ordering_only", "down", "parked")),
+            "strong": sum(1 for a in res if a.get("opportunity", 0) >= 60),
+            "cancelled": m.get("cancelled", False),
+        })
+    out.sort(key=lambda s: s["when"], reverse=True)
+    return out
+
+
+def safe_scan_dir(scan_id: str) -> Path | None:
+    d = (REPORTS / scan_id).resolve()
+    return d if d.parent == REPORTS.resolve() and d.is_dir() else None
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    server_version = "RestaurantScout/1.0"
+
+    def log_message(self, *a):  # keep the terminal quiet
+        pass
+
+    # -- responses
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_file(self, path: Path):
+        if not path.is_file():
+            return self.send_json({"error": "not found"}, 404)
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if path.suffix == ".csv":
+            ctype = "text/csv"
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        if path.suffix == ".csv":
+            self.send_header("Content-Disposition", f'attachment; filename="{path.parent.name}-{path.name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+    def same_origin(self) -> bool:
+        """Only the app's own page may change things (blocks other websites from poking this server)."""
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        return origin is None or urlparse(origin).netloc == host
+
+    # -- routes
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        p = unquote(u.path)
+        try:
+            if p in ("/", "/index.html"):
+                return self.send_file(UI / "index.html")
+            if p.startswith("/ui/"):
+                f = (UI / p[4:]).resolve()
+                return self.send_file(f) if UI.resolve() in f.parents else self.send_json({}, 404)
+            if p.startswith("/reports/"):
+                parts = p.split("/", 3)
+                d = safe_scan_dir(parts[2]) if len(parts) > 3 else None
+                f = (d / parts[3]).resolve() if d else None
+                return self.send_file(f) if f and d in f.parents else self.send_json({}, 404)
+            if p == "/api/state":
+                load_env(override=True)
+                return self.send_json({
+                    "has_key": bool(os.environ.get("GOOGLE_PLACES_API_KEY")),
+                    "key_hint": (os.environ.get("GOOGLE_PLACES_API_KEY") or "")[-4:],
+                    "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
+                    "running": JOB.running, "job": JOB.id,
+                    "home": os.environ.get("SCOUT_HOME", ""),
+                })
+            if p == "/api/geocode":
+                res = nominatim("search", {"q": q.get("q", ""), "limit": 1, "addressdetails": 1})
+                if not res:
+                    return self.send_json({"error": "Couldn't find that place"}, 404)
+                r = res[0]
+                return self.send_json({"lat": float(r["lat"]), "lng": float(r["lon"]),
+                                       "label": short_label(r.get("address", {}), q.get("q", ""))})
+            if p == "/api/reverse":
+                r = nominatim("reverse", {"lat": q["lat"], "lon": q["lng"], "zoom": 14, "addressdetails": 1})
+                return self.send_json({"label": short_label(r.get("address", {}), f"{float(q['lat']):.4f}, {float(q['lng']):.4f}")})
+            if p == "/api/scans":
+                return self.send_json(list_scans())
+            if p.startswith("/api/scans/"):
+                d = safe_scan_dir(p.split("/")[3])
+                if not d:
+                    return self.send_json({"error": "not found"}, 404)
+                data = json.loads((d / "leads.json").read_text())
+                st = d / "status.json"
+                data["status"] = json.loads(st.read_text()) if st.exists() else {}
+                data["id"] = d.name
+                return self.send_json(data)
+            if p == "/api/events":
+                return self.stream(int(q.get("since", 0)))
+            return self.send_json({"error": "not found"}, 404)
+        except requests.RequestException as e:
+            return self.send_json({"error": f"Map lookup failed: {type(e).__name__}"}, 502)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def stream(self, since: int):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        i = since
+        try:
+            while True:
+                with JOB.cond:
+                    while i >= len(JOB.events):
+                        if not JOB.cond.wait(timeout=15):
+                            break
+                    batch = JOB.events[i:]
+                if not batch:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    continue
+                for ev in batch:
+                    self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode())
+                    i += 1
+                self.wfile.flush()
+                if batch[-1]["kind"] == "end":
+                    return
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def do_POST(self):
+        if not self.same_origin():
+            return self.send_json({"error": "forbidden"}, 403)
+        p = unquote(urlparse(self.path).path)
+        b = self.body()
+        if p == "/api/scan":
+            lat, lng = float(b["lat"]), float(b["lng"])
+            opts = {
+                "location": f"{lat},{lng}", "label": b.get("label") or f"{lat:.4f}, {lng:.4f}",
+                "radius_mi": max(0.1, min(float(b.get("radius_mi", 1)), 25)),
+                "include_chains": bool(b.get("include_chains")), "render": bool(b.get("render", True)),
+                "max_google_calls": int(b.get("max_google_calls") or 40), "only": "all",
+            }
+            ok = JOB.start(opts)
+            return self.send_json({"ok": ok, "job": JOB.id} if ok else {"error": "A scan is already running"},
+                                  200 if ok else 409)
+        if p == "/api/cancel":
+            JOB.cancel.set()
+            return self.send_json({"ok": True})
+        if p == "/api/settings":
+            vals = {}
+            if "google_key" in b:
+                vals["GOOGLE_PLACES_API_KEY"] = (b["google_key"] or "").strip()
+            if "max_google_calls" in b:
+                vals["SCOUT_MAX_GOOGLE_CALLS"] = str(int(b["max_google_calls"]))
+            if "home" in b:
+                vals["SCOUT_HOME"] = b["home"]
+            save_env(vals)
+            return self.send_json({"ok": True})
+        if p.startswith("/api/scans/") and p.endswith("/lead"):
+            d = safe_scan_dir(p.split("/")[3])
+            if not d:
+                return self.send_json({"error": "not found"}, 404)
+            st = d / "status.json"
+            data = json.loads(st.read_text()) if st.exists() else {}
+            entry = data.setdefault(b["key"], {})
+            for k in ("status", "note"):
+                if k in b:
+                    entry[k] = b[k]
+            entry["updated"] = time.strftime("%Y-%m-%d %H:%M")
+            st.write_text(json.dumps(data, indent=1))
+            return self.send_json({"ok": True})
+        if p.startswith("/api/scans/") and p.endswith("/delete"):
+            d = safe_scan_dir(p.split("/")[3])
+            if d:
+                shutil.rmtree(d)
+            return self.send_json({"ok": True})
+        return self.send_json({"error": "not found"}, 404)
+
+
+# ---------------------------------------------------------------- launch
+def free_port(preferred=8765) -> int:
+    for port in [preferred] + list(range(preferred + 1, preferred + 40)):
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return 0
+
+
+def open_window(url: str) -> None:
+    """Open as its own app window (Chrome/Edge 'app mode') when available, else the default browser."""
+    if sys.platform == "darwin":
+        for app in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"):
+            if Path(f"/Applications/{app}.app").exists():
+                subprocess.Popen(["open", "-na", app, "--args", f"--app={url}", "--window-size=1440,920"])
+                return
+    elif sys.platform.startswith("win"):
+        for exe in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"):
+            if Path(exe).exists():
+                subprocess.Popen([exe, f"--app={url}", "--window-size=1440,920"])
+                return
+    webbrowser.open(url)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Restaurant Scout desktop app")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-open", action="store_true")
+    args = ap.parse_args()
+    load_env()
+    REPORTS.mkdir(exist_ok=True)
+    port = free_port(args.port)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv.daemon_threads = True
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Restaurant Scout is running at {url}")
+    print("Keep this window open while you use the app. Close it (or press Ctrl+C) to quit.")
+    if not args.no_open:
+        threading.Timer(0.6, open_window, args=(url,)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nBye!")
+
+
+if __name__ == "__main__":
+    main()

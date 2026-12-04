@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant Scout</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b0f14'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233ddc97' stroke-width='3'/%3E%3Cpath d='M32 32 L32 4 A28 28 0 0 1 56 18 Z' fill='%233ddc97' opacity='.6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%233ddc97'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<div class="app">
+  <!-- left rail -->
+  <nav class="rail">
+    <div class="logo" title="Restaurant Scout">
+      <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"/><path d="M32 32 L32 8 A24 24 0 0 1 53 20 Z" fill="currentColor" opacity=".55"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/></svg>
+    </div>
+    <button class="rail-btn active" data-view="scan" title="New scan">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 L19 5"/></svg><span>Scan</span>
+    </button>
+    <button class="rail-btn" data-view="leads" title="Leads">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Leads</span>
+    </button>
+    <button class="rail-btn" data-view="history" title="Past scans">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span>
+    </button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" data-view="settings" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span>
+    </button>
+  </nav>
+
+  <!-- side panel -->
+  <aside class="panel">
+
+    <!-- SCAN -->
+    <section class="view" id="view-scan">
+      <p class="kicker">New scan</p>
+      <h1>Find restaurants that need a better website</h1>
+      <p class="sub">Search a place or drag the circle on the map. Drag the white dot on its edge to change the radius.</p>
+
+      <form class="search" id="search-form" autocomplete="off">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" placeholder="City, neighborhood or address" aria-label="Location">
+        <button type="button" id="locate" title="Use my location" aria-label="Use my location">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+        </button>
+      </form>
+
+      <div class="card where">
+        <div class="where-dot"></div>
+        <div><small>Scanning around</small><b id="where-label">…</b></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between"><label for="radius">Radius</label><span class="pill-val" id="radius-val">1 mi</span></div>
+        <input type="range" id="radius" min="0.25" max="10" step="0.25" value="1">
+        <div class="chips" id="radius-chips">
+          <button type="button" data-r="0.5">½ mi</button><button type="button" data-r="1">1 mi</button>
+          <button type="button" data-r="2">2 mi</button><button type="button" data-r="5">5 mi</button>
+        </div>
+      </div>
+
+      <div class="card opts">
+        <label class="toggle"><input type="checkbox" id="opt-chains" checked><span></span>
+          <div><b>Skip chains</b><small>Starbucks, Panda Express… won't hire you</small></div></label>
+        <label class="toggle"><input type="checkbox" id="opt-render" checked><span></span>
+          <div><b>Phone &amp; desktop test</b><small>Real browser checks + screenshots (slower)</small></div></label>
+        <div class="row-between cap">
+          <div><b>Google requests</b><small id="cap-note">More = fuller coverage, higher cost</small></div>
+          <select id="opt-cap"><option value="20">20</option><option value="40" selected>40</option><option value="80">80</option><option value="150">150</option></select>
+        </div>
+      </div>
+
+      <div class="keywarn" id="keywarn" hidden>
+        No Google key yet: scans use free OpenStreetMap data (fewer places, no ratings).
+        <a href="#" data-goto="settings">Add a key</a>
+      </div>
+
+      <button class="btn-primary" id="start">
+        <span class="radar-mini"></span> Start scan
+      </button>
+    </section>
+
+    <!-- SCANNING -->
+    <section class="view" id="view-scanning" hidden>
+      <p class="kicker live"><span class="blink"></span> Scanning</p>
+      <h1 id="scan-title">…</h1>
+      <p class="sub" id="scan-phase">Starting…</p>
+      <div class="progress"><div id="scan-bar"></div></div>
+      <p class="tiny" id="scan-count"></p>
+      <div class="stats">
+        <div class="stat"><b id="st-found">0</b><span>Found</span></div>
+        <div class="stat"><b id="st-checked">0</b><span>Checked</span></div>
+        <div class="stat hot"><b id="st-nosite">0</b><span>No website</span></div>
+        <div class="stat warm"><b id="st-hot">0</b><span>Strong leads</span></div>
+      </div>
+      <h3 class="list-title">Live results</h3>
+      <div class="feed" id="feed"></div>
+      <div class="log" id="log"></div>
+      <button class="btn-ghost" id="stop">Stop scan</button>
+    </section>
+
+    <!-- LEADS -->
+    <section class="view" id="view-leads" hidden>
+      <div class="row-between">
+        <p class="kicker">Leads</p>
+        <div class="exports" id="exports"></div>
+      </div>
+      <h1 id="leads-title">No scan open</h1>
+      <p class="sub" id="leads-sub">Run a scan or open one from History.</p>
+      <div class="stats" id="leads-stats"></div>
+      <div class="tabs" id="tabs">
+        <button data-f="best" class="on">Best</button>
+        <button data-f="nosite">No website</button>
+        <button data-f="needs">Needs work</button>
+        <button data-f="tracked">Tracked</button>
+        <button data-f="blocked">Check by hand</button>
+        <button data-f="all">All</button>
+      </div>
+      <div class="filter-row">
+        <input id="q" placeholder="Search name, address, problem…" aria-label="Search leads">
+        <select id="sort" aria-label="Sort">
+          <option value="opp">Best lead first</option>
+          <option value="reviews">Most reviews</option>
+          <option value="score">Worst site first</option>
+          <option value="dist">Closest first</option>
+          <option value="name">A–Z</option>
+        </select>
+      </div>
+      <div class="leads" id="leads"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="view-history" hidden>
+      <p class="kicker">History</p>
+      <h1>Past scans</h1>
+      <p class="sub">Everything is saved on this computer in the <code>reports</code> folder.</p>
+      <div class="history" id="history"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <p class="kicker">Settings</p>
+      <h1>Settings</h1>
+      <div class="card">
+        <label for="key"><b>Google Places API key</b></label>
+        <p class="tiny" id="key-status"></p>
+        <input id="key" type="password" placeholder="Paste a new key to replace it" autocomplete="off">
+        <p class="tiny">Stored only on this computer, in the <code>.env</code> file. Get one in Google Cloud Console →
+          enable <b>Places API (New)</b> → Credentials. Restrict it to that API and set a daily quota.</p>
+      </div>
+      <div class="card">
+        <label for="cap-default"><b>Default Google requests per scan</b></label>
+        <select id="cap-default"><option>20</option><option>40</option><option>80</option><option>150</option></select>
+        <p class="tiny">Google returns up to 20 restaurants per request. Busy areas need more requests to cover the whole circle.</p>
+      </div>
+      <button class="btn-primary" id="save-settings">Save</button>
+      <p class="tiny saved" id="saved" hidden>Saved ✓</p>
+    </section>
+  </aside>
+
+  <!-- map + detail -->
+  <main class="stage">
+    <div id="map"></div>
+    <div class="legend" id="legend" hidden>
+      <span><i class="dot d-hot"></i>No website</span><span><i class="dot d-warm"></i>Site needs work</span>
+      <span><i class="dot d-ok"></i>Good site</span><span><i class="dot d-gray"></i>Not checked yet</span>
+    </div>
+    <div class="detail" id="detail" hidden>
+      <button class="close" id="close-detail" aria-label="Close">×</button>
+      <div id="detail-body"></div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/ui/app.js"></script>
+</body>
+</html>

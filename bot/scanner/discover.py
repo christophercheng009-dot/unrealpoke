@@ -30,8 +30,14 @@ GOOGLE_FIELDS = ",".join(
 GOOGLE_TYPES = ["restaurant", "cafe", "bakery", "meal_takeaway", "bar"]
 
 
+LOG_HOOK = None  # the app sets this to show progress in its window
+
+
 def log(msg: str) -> None:
-    print(msg, file=sys.stderr, flush=True)
+    if LOG_HOOK:
+        LOG_HOOK(msg.strip())
+    else:
+        print(msg, file=sys.stderr, flush=True)
 
 
 # ---------------------------------------------------------------- geometry
