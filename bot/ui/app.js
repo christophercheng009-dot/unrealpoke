@@ -554,6 +554,14 @@ function buildTag(k) {
   if (S.builds[k]) return `<span class="tag ok">Site ${S.builds[k].new.score}</span>`;
   return "";
 }
+const LAYOUTS = [["", "Auto (fits the kind of place)"], ["bold", "Bold: full photo hero, chunky cards"],
+  ["editorial", "Editorial: refined, serif, split hero"], ["cozy", "Cozy: soft, rounded, photo collage"],
+  ["market", "Market: menu-first, order-focused"]];
+function layoutPick(k, current) {
+  const cur = (S.status[k] && S.status[k].layout) || "";
+  return `<label class="layout-pick"><b>Layout</b>${current ? `<small>now: ${esc(current)}</small>` : ""}
+    <select id="layout-in">${LAYOUTS.map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+}
 function linksBox(k) {
   const links = (S.status[k] && S.status[k].links) || [];
   return `<div class="found-links">
@@ -572,6 +580,7 @@ function buildSection(k, a) {
     return `<h3>New website</h3>
       ${err ? `<div class="note warn">Build failed: ${esc(err)}</div>` : ""}
       ${linksBox(k)}
+      ${layoutPick(k, "")}
       <button class="btn-build" id="build-one">✨ ${a.site_status === "has_site" ? "Build a redesign" : "Build their website"}</button>
       <p class="tiny">Uses their real Google details, photos and reviews${a.site_status === "has_site" ? ", plus their logo, colors, story and links from the current site" : ""}. About 8¢ of Google usage; rebuilding later is free.</p>`;
   }
@@ -592,7 +601,7 @@ function buildSection(k, a) {
     <ul class="changes">${changes}</ul>
     ${b.kept.length ? `<h3 style="margin-top:18px">Kept from their current site</h3><div class="kept">${b.kept.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
     ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    <div style="margin-top:18px">${linksBox(k)}<button class="btn-mini" id="rebuild2">Rebuild with these links</button></div>
+    <div style="margin-top:18px">${linksBox(k)}${layoutPick(k, b.layout ? `${b.layout} (${b.layout_why || ""})` : "bold")}<button class="btn-mini" id="rebuild2">Rebuild with these settings</button></div>
     <p class="tiny" style="margin-top:10px"><a href="${base}report.html" target="_blank" rel="noopener">Full change report ↗</a> · colors from ${esc(b.theme.palette_from || "a cuisine palette")}</p>`;
 }
 function wireBuild(k) {
@@ -606,6 +615,8 @@ function wireBuild(k) {
     await saveLead(k, { links }, true);
   };
   if (box) box.addEventListener("change", saveLinks);
+  const lay = $("#layout-in");
+  if (lay) lay.addEventListener("change", () => saveLead(k, { layout: lay.value }, true));
   const goSave = async () => { await saveLinks(); go(); };
   if (one) one.addEventListener("click", goSave);
   if (re) re.addEventListener("click", goSave);

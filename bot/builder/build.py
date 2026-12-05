@@ -40,7 +40,44 @@ ICONS = {
     "map": '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
     "order": '<svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
     "menu": '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    "dine": '<svg viewBox="0 0 24 24"><path d="M3 2v7a3 3 0 0 0 3 3v10M9 2v7a3 3 0 0 1-3 3M6 2v5M18 22V2c-2.5 1-4 3.5-4 7v4h4"/></svg>',
+    "bag": '<svg viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
+    "car": '<svg viewBox="0 0 24 24"><path d="M3 13l2-6h14l2 6v5h-3M6 18H3v-5h18"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>',
 }
+
+LAYOUTS = ("bold", "editorial", "cozy", "market")
+LAYOUT_INFO = {
+    "bold": "Bold: full photo hero, scrolling ticker, chunky cards",
+    "editorial": "Editorial: quiet and refined, split hero, serif type, hairline rules",
+    "cozy": "Cozy: soft and rounded, photo collage, speech-bubble reviews",
+    "market": "Market: menu-first, photo mosaic, order-focused, menu-board hours",
+}
+
+
+def choose_layout(data: dict, override: str = "") -> tuple[str, str]:
+    """(layout, why). The look follows what kind of place it is; you can override it per lead in the app."""
+    if override in LAYOUTS:
+        return override, "picked by you"
+    blob = " ".join([data.get("cuisine", ""), data.get("name", ""), " ".join(data.get("types") or [])]).lower().replace("_", " ")
+    price = str(data.get("price_level") or "")
+    svc = data.get("services") or []
+    if re.search(r"cafe|coffee|bakery|bakehouse|pastry|patisserie|donut|dessert|boba|bubble tea|tea house|tea shop|crepe|"
+                 r"ice cream|gelato|cookie|bagel|brunch|breakfast|juice|smoothie|cake|waffle|creamery|shaved ice", blob):
+        return "cozy", "cafe / bakery / dessert"
+    if re.search(r"\bbar\b|pub|tavern|lounge|karaoke|brew|sports|night ?club", blob) and not re.search(r"wine bar|sushi bar|omakase", blob):
+        return "bold", "bar / lounge"
+    if (re.search(r"omakase|yakitori|kaiseki|fine dining|wine bar|steak ?house|french|tasting|izakaya|sushi bar|"
+                  r"chef|bistro|trattoria|oyster", blob)
+            or price in ("PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE")
+            or (data.get("reserve_url") and "Takeout" not in svc)):
+        return "editorial", "reservation-led / upscale"
+    if re.search(r"\bbar\b|pub|tavern|lounge|karaoke|brew|sports|night ?club|poke|hawaiian|wings|burger|bbq|barbecue|grill", blob):
+        return "bold", "bar / grill / lively"
+    if re.search(r"taco|taqueria|burrito|mexican|noodle|ramen|pho|dumpling|chicken|pizza|sandwich|banh mi|deli|kabob|kebab|"
+                 r"halal|hot dog|fast food|meal takeaway|food court|rice|curry|bowl|teriyaki|wok|chinese|thai|vietnamese", blob) \
+            or (price == "PRICE_LEVEL_INEXPENSIVE" and any(x in svc for x in ("Takeout", "Delivery"))):
+        return "market", "counter-service / takeout"
+    return ("market" if any(x in svc for x in ("Takeout", "Delivery")) else "bold"), "default for this kind of place"
 
 
 def lead_key(a: dict) -> str:
@@ -155,6 +192,18 @@ def context(data: dict, theme: dict) -> dict:
     else:
         actions.append({"label": "Menu", "href": "#menu", "icon": ICONS["menu"], "ext": False, "main": True})
 
+    ways = []
+    if "Dine-in" in (data.get("services") or []):
+        ways.append({"label": "Dine in", "note": "Come sit down", "icon": ICONS["dine"], "href": "#visit", "ext": False})
+    if "Takeout" in (data.get("services") or []) or "Curbside pickup" in (data.get("services") or []):
+        ways.append({"label": "Pick up", "note": "Order ahead" if data.get("order_url") or tel else "Grab and go", "icon": ICONS["bag"],
+                     "href": data.get("order_url") or (f"tel:{tel}" if tel else ""), "ext": bool(data.get("order_url"))})
+    if "Delivery" in (data.get("services") or []):
+        ways.append({"label": "Delivery", "note": "To your door", "icon": ICONS["car"],
+                     "href": data.get("order_url") or "", "ext": bool(data.get("order_url"))})
+    if tel:
+        ways.append({"label": "Call us", "note": data.get("phone", ""), "icon": ICONS["call"], "href": f"tel:{tel}", "ext": False})
+
     words = name.split()
     title_main, title_accent = (" ".join(words[:-1]), words[-1]) if 2 <= len(words) <= 5 and len(name) <= 32 else (name, "")
     city_short = city.split(",")[0]
@@ -175,7 +224,9 @@ def context(data: dict, theme: dict) -> dict:
             extras.append("open late")
         if extras:
             hero_line += " " + ", ".join(extras)[0].upper() + ", ".join(extras)[1:] + "."
-    about_lead = data["summary"] or f"{name} serves {cuisine.lower()} at {data['short_address']}."
+    kind = cuisine.lower() if cuisine.lower() not in ("restaurant", "food") else "restaurant"
+    article = "an" if kind[:1] in "aeiou" else "a"
+    about_lead = data["summary"] or f"{name.rstrip('.。 ')} is {article} {kind} at {data['short_address']}."
     about_paras = [p for p in re.split(r"(?<=[.!?])\s{2,}|\n+", data["about"]) if p.strip()] if data["about"] else []
     if not about_paras:
         bits = []
@@ -221,6 +272,7 @@ def context(data: dict, theme: dict) -> dict:
         desc += " Hours, menu, directions" + (" and online ordering." if data.get("order_url") else " and phone.")
     return {
         "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3], "takeaway": takeaway,
+        "photos": photos, "ways": ways, "v": sum(map(ord, name)) % 7,
         "title_main": title_main, "title_accent": title_accent, "hero_line": hero_line,
         "meta_desc": desc[:300], "initial": name[:1].upper(),
         "about_title": "Our story" if data["about"] else f"Welcome to {name}" if len(name) < 26 else "Welcome",
@@ -235,10 +287,11 @@ def context(data: dict, theme: dict) -> dict:
     }
 
 
-def render(data: dict, theme: dict) -> tuple[str, dict]:
+def render(data: dict, theme: dict, layout: str = "bold") -> tuple[str, dict]:
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
     ctx = context(data, theme)
-    return env.get_template("site.html").render(**ctx), ctx
+    ctx["layout"] = layout
+    return env.get_template(f"layouts/{layout}.html").render(**ctx), ctx
 
 
 # ---------------------------------------------------------------- grade the new site with the scanner
@@ -250,6 +303,7 @@ class _Quiet(SimpleHTTPRequestHandler):
 def grade(site_dir: Path, data: dict, lead: dict, say=lambda m: None) -> tuple[Audit, dict]:
     """Serve the built site on 127.0.0.1 for a moment and run the same 23-point audit on it."""
     srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(site_dir)))
+    srv.handle_error = lambda *a: None  # the audit's https probe hits this plain-http server; that's expected
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/index.html"
     try:
@@ -270,6 +324,14 @@ def grade(site_dir: Path, data: dict, lead: dict, say=lambda m: None) -> tuple[A
 
 
 # ---------------------------------------------------------------- main entry
+def lead_option(scan_id: str, key: str, name: str) -> str:
+    st = REPORTS / scan_id / "status.json"
+    try:
+        return str(json.loads(st.read_text()).get(key, {}).get(name) or "")
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
 def user_links(scan_id: str, key: str) -> list[str]:
     """Links you pasted into 'Links you found' for this lead in the app."""
     st = REPORTS / scan_id / "status.json"
@@ -341,7 +403,9 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     data["palette_from_site"] = theme["palette_from"] == "their current website"
     say(f"Designing: colors from {theme['palette_from']}" + (f", their font {theme['display']}" if theme.get("font_from") else "")
         + f", {len(data['photos'])} photos, {len(data['reviews'])} reviews")
-    html, ctx = render(data, theme)
+    layout, layout_why = choose_layout(data, lead_option(scan_id, key, "layout"))
+    say(f"Layout: {layout} ({layout_why})")
+    html, ctx = render(data, theme, layout)
     (out / "index.html").write_text(html, encoding="utf-8")
 
     say("Grading the new site with the 23-point checklist")
@@ -364,6 +428,7 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
         "new": {"score": new.site_score, "screenshots": {k: f"shots/{v}" for k, v in shots.items()},
                 "checks": [c.to_dict() for c in new.checks]},
         "changes": changes, "kept": kept, "todo": todo,
+        "layout": layout, "layout_why": layout_why,
         "theme": {**{k: theme[k] for k in ("name", "accent", "ink", "paper", "display")},
                   "accent2": theme.get("accent2"), "palette_from": theme["palette_from"], "dark": bool(theme.get("dark")),
                   "font_from": theme.get("font_from", ""), "swatches": theme.get("swatches") or

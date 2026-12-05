@@ -140,6 +140,7 @@ tr:last-child td{border-bottom:0}
   <div class="box">
     <div class="sw">{% for c in (b.theme.swatches or []) if c %}<span style="background:{{ c }}" title="{{ c }}"></span>{% endfor %}</div>
     <p style="margin:10px 0 0">Colors taken from <b>{{ b.theme.palette_from or "a palette chosen for the cuisine" }}</b>{% if b.theme.dark %} (a dark look, to match the mood of the room){% endif %}.
+      Layout: <b>{{ (b.layout or "bold")|capitalize }}</b>{% if b.layout_why %} ({{ b.layout_why }}){% endif %}.
       {% if b.theme.font_from %}Headings use their own font, <b>{{ b.theme.display }}</b>.{% else %}Heading font: {{ b.theme.display }}.{% endif %}</p>
   </div>
 

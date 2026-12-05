@@ -1,0 +1,90 @@
+{# Shared building blocks. Every layout uses these so the checklist items (tap-to-call, directions,
+   hours, rating + review count, map, links) are always there, whatever the look. #}
+
+{% macro link(href, label, cls, ext) -%}
+<a class="btn {{ cls }}" href="{{ href }}"{% if ext %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+
+{% macro primary_btn(primary, cls="btn-accent") -%}
+{{ link(primary.href, primary.label, cls, primary.ext) }}
+{%- endmacro %}
+
+{% macro nav_links(d) -%}
+<a href="#about">About</a>
+<a href="#menu">Menu</a>
+{% if d.reviews %}<a href="#reviews">Reviews</a>{% endif %}
+{% if d.catering_url %}<a href="#catering">Catering</a>{% endif %}
+<a href="#visit">Visit</a>
+{%- endmacro %}
+
+{% macro brand(d) -%}
+<a class="brand" href="#top">{% if d.logo %}<img src="images/{{ d.logo }}" alt="{{ d.name }} logo">{% endif %}<span>{{ d.name }}</span></a>
+{%- endmacro %}
+
+{% macro open_badge(cls="badge") -%}
+<span class="{{ cls }} open-now" hidden><span class="live"></span><span class="open-text"></span></span>
+{%- endmacro %}
+
+{% macro rating_badge(d, cls="badge") -%}
+{% if d.rating %}<a class="{{ cls }}" href="{{ d.maps_url }}" target="_blank" rel="noopener">{{ d.rating }}★ · {{ d.reviews_count }} Google reviews</a>{% endif %}
+{%- endmacro %}
+
+{% macro menu_buttons(d, tel, takeaway, ink="btn-ink", accent="btn-accent", line="btn-line") -%}
+{% if d.menu_url %}{{ link(d.menu_url, "View Full Menu", ink, true) }}{% elif d.maps_url %}{{ link(d.maps_url, "See Menu & Photos on Google", ink, true) }}{% endif %}
+{% if d.order_url %}{{ link(d.order_url, "Order Online", accent, true) }}{% endif %}
+{% if d.reserve_url %}{{ link(d.reserve_url, "Book a Table", accent, true) }}{% endif %}
+{% if d.phone %}<a class="btn {{ line }}" href="tel:{{ tel }}">{{ "Call to Order" if takeaway else "Call Us" }} · {{ d.phone }}</a>{% endif %}
+{%- endmacro %}
+
+{% macro hours(hours_rows) -%}
+{% if hours_rows %}<div class="row full"><dt class="hours-dt"><span>Hours</span><span class="status open-now" hidden></span></dt>
+    <dd><table class="hours-tbl" id="hours-tbl">{% for day, txt in hours_rows %}<tr data-day="{{ day }}"><td>{{ day }}</td><td{% if txt == "Closed" %} class="closed"{% endif %}>{{ txt }}</td></tr>{% endfor %}</table></dd></div>{% endif %}
+{%- endmacro %}
+
+{% macro info_rows(d, tel, hours_rows) -%}
+<dl>
+  <div class="row"><dt>Location</dt><dd>{{ d.address }}</dd></div>
+  {{ hours(hours_rows) }}
+  {% if d.phone %}<div class="row"><dt>Phone</dt><dd><a href="tel:{{ tel }}">{{ d.phone }}</a></dd></div>{% endif %}
+  {% if d.reserve_url %}<div class="row"><dt>Reservations</dt><dd><a href="{{ d.reserve_url }}" target="_blank" rel="noopener">Book{% if d.reserve_platform %} on {{ d.reserve_platform }}{% endif %} ↗</a></dd></div>{% endif %}
+  {% if d.email %}<div class="row"><dt>Email</dt><dd><a href="mailto:{{ d.email }}">{{ d.email }}</a></dd></div>{% endif %}
+</dl>
+{%- endmacro %}
+
+{% macro visit_buttons(d, tel, ink="btn-ink", line="btn-line") -%}
+{% if d.maps_url %}{{ link(d.maps_url, "Get Directions", ink, true) }}{% endif %}
+{% if d.phone %}<a class="btn {{ line }}" href="tel:{{ tel }}">Call Us</a>{% endif %}
+{%- endmacro %}
+
+{% macro map(d, map_q) -%}
+<iframe title="Map to {{ d.name }}" loading="lazy" src="https://maps.google.com/maps?q={{ map_q|urlencode }}&z=16&output=embed"></iframe>
+{%- endmacro %}
+
+{% macro review(rv, cls="rev") -%}
+<figure class="{{ cls }}"><div class="stars" aria-label="{{ rv.rating }} out of 5 stars">{{ "★" * rv.rating }}</div>
+  <blockquote>{{ rv.text }}</blockquote><figcaption><b>{{ rv.author }}</b><span>Google review · {{ rv.when }}</span></figcaption></figure>
+{%- endmacro %}
+
+{% macro rating_line(d) -%}
+{% if d.rating %}<p class="rating-line"><b>{{ d.rating }}★</b> average from {{ d.reviews_count }} Google reviews · <a href="{{ d.maps_url }}" target="_blank" rel="noopener">Read them all →</a></p>{% endif %}
+{%- endmacro %}
+
+{% macro socials(d) -%}
+{% for k, label in [("instagram","Instagram"),("facebook","Facebook"),("tiktok","TikTok"),("yelp","Yelp"),("x","X"),("youtube","YouTube"),("rednote","RedNote")] %}{% if d.socials[k] %}<li><a href="{{ d.socials[k] }}" target="_blank" rel="noopener">{{ label }}</a></li>{% endif %}{% endfor %}
+{% if d.maps_url %}<li><a href="{{ d.maps_url }}" target="_blank" rel="noopener">Google reviews</a></li>{% endif %}
+{%- endmacro %}
+
+{% macro footer_cols(d, tel) -%}
+<div><h4>Find us</h4><ul>
+  {% if d.phone %}<li><a href="tel:{{ tel }}">{{ d.phone }}</a></li>{% endif %}
+  {% if d.maps_url %}<li><a href="{{ d.maps_url }}" target="_blank" rel="noopener">Directions</a></li>{% endif %}
+  {% if d.order_url %}<li><a href="{{ d.order_url }}" target="_blank" rel="noopener">Order online</a></li>{% endif %}
+  {% if d.reserve_url %}<li><a href="{{ d.reserve_url }}" target="_blank" rel="noopener">Reservations</a></li>{% endif %}
+  {% if d.email %}<li><a href="mailto:{{ d.email }}">Email us</a></li>{% endif %}
+</ul></div>
+<div><h4>Follow</h4><ul>{{ socials(d) }}</ul></div>
+{%- endmacro %}
+
+{% macro credit(hero) -%}
+{% if hero and hero.credit %}<div class="photo-credit">Photo: {% if hero.credit_url %}<a href="{{ hero.credit_url }}" target="_blank" rel="noopener">{{ hero.credit }}</a>{% else %}{{ hero.credit }}{% endif %} via Google Maps</div>{% endif %}
+{%- endmacro %}

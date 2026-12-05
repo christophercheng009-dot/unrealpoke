@@ -378,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
             for k in ("status", "note"):
                 if k in b:
                     entry[k] = b[k]
+            if b.get("layout") in ("", "bold", "editorial", "cozy", "market"):
+                entry["layout"] = b["layout"]
             if "links" in b:  # links you found (Instagram bio, Tock, menu...) for the site builder
                 entry["links"] = [u.strip() for u in b["links"] if isinstance(u, str) and u.strip().startswith("http")][:20]
             entry["updated"] = time.strftime("%Y-%m-%d %H:%M")

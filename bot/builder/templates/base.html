@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ d.name }}: {{ d.cuisine }} in {{ d.city }}</title>
+<meta name="description" content="{{ meta_desc }}">
+<meta property="og:title" content="{{ d.name }}">
+<meta property="og:description" content="{{ meta_desc }}">
+{% if hero %}<meta property="og:image" content="images/{{ hero.file }}">{% endif %}
+<meta name="theme-color" content="{{ t.ink }}">
+<link rel="icon" href="{% if d.logo %}images/{{ d.logo }}{% else %}data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='{{ t.accent|urlencode }}'/%3E%3Ctext x='32' y='44' font-size='34' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3E{{ initial|urlencode }}%3C/text%3E%3C/svg%3E{% endif %}">
+<script type="application/ld+json">{{ jsonld|safe }}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="{{ t.fonts_url }}" rel="stylesheet">
+<style>
+  :root{--ink:{{ t.ink }};--paper:{{ t.paper }};--accent:{{ t.accent }};--accent-dk:{{ t.accent_dk }};--accent2:{{ t.accent2 }};--muted:{{ t.muted }};--line:{{ t.line }};--text:{{ t.text }};--text2:{{ t.text2 }};--card:{{ t.card }};--accent-lt:{{ t.accent_lt }};--accent-tx:{{ t.accent_tx }};--soft:{{ t.soft }};--soft2:{{ t.soft2 }}{% if t.dark %};color-scheme:dark{% endif %}}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{overflow-x:hidden;font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--text);line-height:1.6;font-size:16px}
+  a{color:inherit;text-decoration:none}
+  img{display:block;max-width:100%}
+  h1,h2,h3,.display{font-family:"{{ t.display }}",Georgia,serif;font-weight:{{ t.display_w }};line-height:1.05;letter-spacing:-.01em{% if t.upper %};text-transform:uppercase{% endif %}}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent-tx)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:14px 26px;font-weight:700;font-size:.92rem;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--text);transition:transform .15s,background .15s,color .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-accent{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn-accent:hover{background:var(--accent-dk);border-color:var(--accent-dk)}
+  .btn-ink{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn-line{background:transparent}
+  .btn-line:hover{background:var(--text);color:var(--paper)}
+  .btn-white{border-color:#fff;color:#fff}
+  .btn-white:hover{background:#fff;color:var(--ink)}
+  .burger{display:none;background:none;border:0;color:inherit;font-size:1.6rem;cursor:pointer;width:44px;height:44px}
+
+  /* hours + open-now (every layout) */
+  .row{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .row dd{overflow-wrap:anywhere}
+  .row.full{grid-template-columns:1fr;gap:10px}
+  .row dt{font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+  .hours-dt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .hours-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.97rem}
+  .hours-tbl td{padding:10px 0;border-top:1px solid var(--line)}
+  .hours-tbl td:first-child{font-weight:600;width:34%;position:relative}
+  .hours-tbl td:last-child{text-align:right;color:var(--text2)}
+  .hours-tbl td.closed{color:var(--muted)}
+  .hours-tbl tr.today td{color:var(--accent-tx)}
+  .hours-tbl tr.today td:first-child::before{content:"";position:absolute;left:-14px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+  .status{display:inline-flex;align-items:center;gap:7px;font-size:.74rem;font-weight:600;letter-spacing:0;text-transform:none;padding:4px 11px;border-radius:999px;background:#eef6ee;color:#2f6b3a}
+  .status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+  .status.shut{background:#f6ecea;color:#a8161b}
+  .map iframe{width:100%;height:100%;min-height:420px;border:0;display:block}
+  @media(max-width:860px){.row{grid-template-columns:1fr;gap:4px}}
+
+  /* phone action bar: Call / Directions / Order always one tap away */
+  .actionbar{display:none}
+  @media(max-width:700px){
+    .actionbar{display:grid;grid-template-columns:repeat({{ actions|length }},1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--ink);border-top:1px solid rgba(255,255,255,.12)}
+    .actionbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+    .actionbar a.main{background:var(--accent)}
+    .actionbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+    body{padding-bottom:60px}
+  }
+  .reveal{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
+  .reveal.in{opacity:1;transform:none}
+{% block css %}{% endblock %}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body class="layout-{{ layout }}">
+{% block body %}{% endblock %}
+
+<div class="actionbar" aria-label="Quick actions">
+  {% for a in actions %}<a href="{{ a.href }}"{% if a.main %} class="main"{% endif %}{% if a.ext %} target="_blank" rel="noopener"{% endif %}>{{ a.icon|safe }}{{ a.label }}</a>{% endfor %}
+</div>
+
+<script>
+const HOURS = {{ hours_json|safe }};
+document.querySelectorAll(".yr").forEach(el => el.textContent = new Date().getFullYear());
+const b = document.getElementById("burger"), nl = document.getElementById("nav-links");
+if (b && nl) {
+  b.addEventListener("click", () => { const o = nl.classList.toggle("open"); b.setAttribute("aria-expanded", o); });
+  nl.querySelectorAll("a").forEach(a => a.addEventListener("click", () => nl.classList.remove("open")));
+}
+// Open / closed right now, today's row highlighted
+(function () {
+  const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  if (!Object.keys(HOURS).length) return;
+  const now = new Date(), d = DAYS[now.getDay()], mins = now.getHours() * 60 + now.getMinutes();
+  const m = t => { const [h, mm] = t.split(":").map(Number); return h * 60 + mm; };
+  const fmt = t => { let [h, mm] = t.split(":").map(Number); const ap = h >= 12 && h < 24 ? "pm" : "am"; h = h % 12 || 12; return mm ? `${h}:${String(mm).padStart(2,"0")}${ap}` : `${h}${ap}`; };
+  let open = null;
+  for (const [o, c] of HOURS[d] || []) { let cm = m(c); if (cm <= m(o)) cm += 1440; if (mins >= m(o) && mins < cm) open = c; }
+  const y = DAYS[(now.getDay() + 6) % 7];   // overnight hours from yesterday
+  for (const [o, c] of HOURS[y] || []) { if (m(c) <= m(o) && mins < m(c)) open = c; }
+  let txt;
+  if (open) txt = `Open now · until ${fmt(open)}`;
+  else {
+    const later = (HOURS[d] || []).find(([o]) => m(o) > mins);
+    txt = later ? `Closed · opens ${fmt(later[0])}` : "Closed now";
+  }
+  document.querySelectorAll(".open-now").forEach(el => { el.hidden = false; el.classList.toggle("shut", !open);
+    const t = el.querySelector(".open-text") || el; t.textContent = txt; });
+  const row = document.querySelector(`#hours-tbl tr[data-day="${d}"]`); if (row) row.classList.add("today");
+})();
+// Reveal on scroll
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+</script>
+</body>
+</html>

@@ -197,5 +197,8 @@ def finish(theme: dict) -> dict:
         theme["muted"] = hexc(until(from_hls(hls(ink)[0], .42, .08), paper, 4.6, darker=True))
         theme["card"] = "#ffffff" if hls(paper)[1] > .9 else hexc(from_hls(hls(paper)[0], min(.98, hls(paper)[1] + .05), hls(paper)[2]))
         theme["accent_tx"] = hexc(until(acc, paper, 4.5, darker=True))
+    mix = lambda a, b, t: hexc(tuple(x * t + y * (1 - t) for x, y in zip(a, b)))
+    theme["soft"] = mix(acc, paper, .12)                          # tinted panels (Cozy layout)
+    theme["soft2"] = mix(rgb(theme.get("accent2") or theme["accent"]), paper, .14)
     theme["line"] = hexc(from_hls(hls(paper)[0], hls(paper)[1] + (.08 if theme.get("dark") else -.08), hls(paper)[2]))
     return theme

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% import "parts.html" as p %}
+{# Market: menu-first and built to get people ordering. Info strip on top, giant stacked name with
+   a photo mosaic, "how to get it" tiles, a chunky dish grid, and hours on a menu-board panel.
+   For taquerias, noodle shops, chicken, pizza, sandwiches and other counter-service spots. #}
+{% block css %}
+  .layout-market h1,.layout-market h2,.layout-market h3{text-transform:uppercase;letter-spacing:-.01em}
+  .btn{border-width:3px;border-radius:12px}
+  .strip{background:var(--accent);color:#fff;font-weight:700;font-size:.86rem}
+  .strip .wrap{display:flex;gap:22px;align-items:center;justify-content:center;min-height:40px;flex-wrap:wrap}
+  .strip .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7dffa8;margin-right:6px}
+  .strip .shut .live{background:#ffb4ad}
+  .strip a{text-decoration:underline;text-underline-offset:3px}
+
+  nav{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:3px solid var(--text)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;gap:20px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand img{height:46px;width:auto}
+  .brand span{font-family:"{{ t.display }}";font-weight:{{ t.display_w }};font-size:1.45rem;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-links{display:flex;gap:22px;font-weight:800;font-size:.9rem;text-transform:uppercase}
+  .nav-links a:hover{color:var(--accent-tx)}
+  nav .btn{min-height:46px;padding:10px 20px}
+  @media(max-width:880px){
+    .nav-links{display:none;position:absolute;top:72px;left:0;right:0;background:var(--paper);flex-direction:column;padding:20px 24px;border-bottom:3px solid var(--text)}
+    .nav-links.open{display:flex}.burger{display:block}
+    nav .wrap > .btn{display:none}
+  }
+
+  .hero{padding:50px 0 30px}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:stretch}
+  .hero h1{font-size:clamp(3rem,8vw,6.6rem);line-height:.92;margin:16px 0 20px}
+  .hero h1 em{font-style:normal;background:var(--accent);color:#fff;padding:0 .12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .hero .lede{font-size:1.15rem;color:var(--text2);max-width:520px;margin-bottom:24px}
+  .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .rating{display:inline-flex;align-items:center;gap:10px;margin-top:22px;font-weight:700}
+  .rating .stars{color:var(--accent-tx);letter-spacing:2px;font-size:1.2rem}
+  .mosaic{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:460px}
+  .mosaic img{width:100%;height:100%;object-fit:cover;border:3px solid var(--text);border-radius:14px}
+  .mosaic img:first-child{grid-row:span 2}
+  .photo-credit{font-size:.7rem;color:var(--muted);margin-top:8px;text-align:right}
+  .photo-credit a{text-decoration:underline}
+  @media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.mosaic{min-height:320px}}
+
+  .ways{display:grid;grid-template-columns:repeat({{ [ways|length, 1]|max }},1fr);gap:12px;margin:30px auto 0}
+  .way{border:3px solid var(--text);border-radius:14px;padding:18px 20px;display:flex;align-items:center;gap:14px;font-weight:800;text-transform:uppercase;background:var(--card)}
+  .way svg{width:28px;height:28px;fill:none;stroke:var(--accent-tx);stroke-width:2;flex:none}
+  .way small{display:block;font-weight:500;text-transform:none;color:var(--muted);font-size:.82rem}
+  a.way:hover{background:var(--accent);color:#fff}
+  a.way:hover svg{stroke:#fff}a.way:hover small{color:#fff}
+  @media(max-width:760px){.ways{grid-template-columns:1fr 1fr}}
+
+  section{padding:80px 0}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:30px;border-bottom:3px solid var(--text);padding-bottom:16px}
+  .head h2{font-size:clamp(2.4rem,5vw,4rem);line-height:.95}
+  .head p{max-width:420px;color:var(--text2)}
+  .dishes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .dishes img{width:100%;aspect-ratio:1;object-fit:cover;border:3px solid var(--text);border-radius:14px;transition:transform .2s}
+  .dishes img:hover{transform:rotate(-1.5deg) scale(1.02)}
+  .menu-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+  @media(max-width:760px){.dishes{grid-template-columns:1fr 1fr}}
+
+  .revrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:14px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
+  .rev{border:3px solid var(--text);border-radius:14px;padding:24px;background:var(--card);scroll-snap-align:start}
+  .rev .stars{color:var(--accent-tx);font-size:1.2rem;letter-spacing:2px}
+  .rev blockquote{margin:10px 0 16px;font-weight:500}
+  .rev figcaption span{display:block;color:var(--muted);font-size:.82rem}
+  .rating-line{margin-top:22px;font-weight:600}
+  .rating-line b{font-family:"{{ t.display }}";font-size:1.6rem}
+  .rating-line a{color:var(--accent-tx)}
+
+  .about{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
+  .about h2{font-size:clamp(2.2rem,4.5vw,3.4rem);margin:12px 0 16px}
+  .about p{color:var(--text2);margin-bottom:14px}
+  .about .lead{font-size:1.2rem;font-weight:700;color:var(--text)}
+  .about img{width:100%;aspect-ratio:4/3;object-fit:cover;border:3px solid var(--text);border-radius:14px;box-shadow:10px 10px 0 var(--accent)}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .tags span{border:2px solid var(--text);border-radius:999px;padding:5px 12px;font-weight:700;font-size:.82rem}
+  @media(max-width:860px){.about{grid-template-columns:1fr}}
+
+  .board{display:grid;grid-template-columns:1fr 1fr;gap:0;border:3px solid var(--text);border-radius:18px;overflow:hidden}
+  .board .panel{background:var(--ink);color:#f4efe7;padding:44px}
+  .board .panel h2{font-size:clamp(2.2rem,4vw,3.2rem);margin-bottom:20px;color:#fff}
+  .board .panel .row{border-color:rgba(255,255,255,.14)}
+  .board .panel .row dt{color:rgba(255,255,255,.6)}
+  .board .panel .hours-tbl td{border-color:rgba(255,255,255,.14)}
+  .board .panel .hours-tbl td:last-child{color:#f4efe7}
+  .board .panel .hours-tbl tr.today td{color:var(--accent-lt)}
+  .board .panel .btn-line{border-color:#fff;color:#fff}
+  .board .panel .btn-ink{background:var(--accent);border-color:var(--accent)}
+  .board .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+  .board .map{min-height:460px}
+  @media(max-width:860px){.board{grid-template-columns:1fr}.board .panel{padding:28px}}
+
+  .catering .box{border:3px dashed var(--text);border-radius:18px;padding:44px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  .catering h2{font-size:clamp(2rem,4vw,3rem)}
+
+  .bigcta{background:var(--accent);color:#fff;padding:70px 0}
+  .bigcta .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  .bigcta h2{font-size:clamp(2.4rem,6vw,4.6rem);line-height:.95}
+  .bigcta .cta{display:flex;gap:12px;flex-wrap:wrap}
+
+  footer{background:var(--ink);color:rgba(255,255,255,.7);padding:60px 0 30px}
+  footer .grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px;margin-bottom:36px}
+  footer .fname{font-family:"{{ t.display }}";font-weight:{{ t.display_w }};font-size:1.8rem;color:#fff;text-transform:uppercase;margin-bottom:8px}
+  footer h4{color:#fff;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+  footer li{list-style:none;margin-bottom:8px}
+  footer a:hover{color:#fff}
+  footer .fbot{border-top:1px solid rgba(255,255,255,.14);padding-top:20px;font-size:.82rem}
+  @media(max-width:800px){footer .grid{grid-template-columns:1fr}}
+{% endblock %}
+
+{% block body %}
+<div class="strip"><div class="wrap">
+  {{ p.open_badge("") }}
+  {% if d.phone %}<a href="tel:{{ tel }}">Call {{ d.phone }}</a>{% endif %}
+  <span>{{ d.short_address }}</span>
+</div></div>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    {{ p.brand(d) }}
+    <div class="nav-links" id="nav-links">{{ p.nav_links(d) }}</div>
+    {{ p.primary_btn(primary) }}
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false">☰</button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="reveal">
+      <span class="eyebrow">{{ d.cuisine }} · {{ d.city.split(",")[0] }}</span>
+      <h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
+      <p class="lede">{{ hero_line }}</p>
+      <div class="cta">
+        {{ p.primary_btn(primary) }}
+        <a class="btn btn-line" href="#menu">See the Menu</a>
+      </div>
+      {% if d.rating %}<div class="rating"><span class="stars">★★★★★</span><a href="{{ d.maps_url }}" target="_blank" rel="noopener">{{ d.rating }}★ · {{ d.reviews_count }} Google reviews</a></div>{% endif %}
+    </div>
+    <div class="reveal">
+      <div class="mosaic">{% for ph in photos[:3] %}<img src="images/{{ ph.file }}" alt="{{ 'Inside' if loop.first else 'Food at' }} {{ d.name }}"{% if not loop.first %} loading="lazy"{% endif %}>{% endfor %}</div>
+      {{ p.credit(hero) }}
+    </div>
+  </div>
+  {% if ways %}
+  <div class="wrap"><div class="ways reveal">
+    {% for w in ways %}{% if w.href %}<a class="way" href="{{ w.href }}"{% if w.ext %} target="_blank" rel="noopener"{% endif %}>{% else %}<div class="way">{% endif %}{{ w.icon|safe }}<span>{{ w.label }}<small>{{ w.note }}</small></span>{% if w.href %}</a>{% else %}</div>{% endif %}{% endfor %}
+  </div></div>
+  {% endif %}
+</header>
+
+<section id="menu">
+  <div class="wrap">
+    <div class="head reveal"><h2>On the menu</h2><p>{{ menu_blurb }}</p></div>
+    {% set dishes = (about_pics + case_pics + gallery)[:6] %}
+    {% if dishes|length >= 3 %}<div class="dishes reveal">{% for ph in dishes[:(6 if dishes|length >= 6 else 3)] %}<img src="images/{{ ph.file }}" alt="Dish at {{ d.name }}" loading="lazy">{% endfor %}</div>{% endif %}
+    <div class="menu-cta">{{ p.menu_buttons(d, tel, takeaway) }}</div>
+  </div>
+</section>
+
+{% if d.reviews %}
+<section id="reviews" style="padding-top:0">
+  <div class="wrap">
+    <div class="head reveal"><h2>Regulars say</h2><p>Real reviews from Google.</p></div>
+    <div class="revrow reveal">{% for rv in d.reviews %}{{ p.review(rv) }}{% endfor %}</div>
+    {{ p.rating_line(d) }}
+  </div>
+</section>
+{% endif %}
+
+<section id="about" style="padding-top:0">
+  <div class="wrap about">
+    <div class="reveal">
+      <span class="eyebrow">About us</span>
+      <h2>{{ about_title }}</h2>
+      <p class="lead">{{ about_lead }}</p>
+      {% for para in about_paras %}<p>{{ para }}</p>{% endfor %}
+      {% if d.services %}<div class="tags">{% for s in d.services[:8] %}<span>{{ s }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    {% if gallery %}<img class="reveal" src="images/{{ gallery[-1].file }}" alt="At {{ d.name }}" loading="lazy">{% endif %}
+  </div>
+</section>
+
+{% if d.catering_url %}
+<section class="catering" id="catering" style="padding-top:0"><div class="wrap"><div class="box reveal">
+  <div><span class="eyebrow">Catering</span><h2>Feeding a crowd?</h2><p>Office lunches, parties and family gatherings.</p></div>
+  {{ p.link(d.catering_url, "Request Catering", "btn-accent", true) }}
+</div></div></section>
+{% endif %}
+
+<section id="visit" style="padding-top:0">
+  <div class="wrap"><div class="board reveal">
+    <div class="panel"><span class="eyebrow" style="color:var(--accent-lt)">Visit</span><h2>Come hungry</h2>{{ p.info_rows(d, tel, hours_rows) }}<div class="btns">{{ p.visit_buttons(d, tel) }}</div></div>
+    <div class="map">{{ p.map(d, map_q) }}</div>
+  </div></div>
+</section>
+
+<section class="bigcta">
+  <div class="wrap"><h2>{{ cta_title }}</h2>
+    <div class="cta">{{ p.primary_btn(primary, "btn-white") }}{% if d.maps_url %}{{ p.link(d.maps_url, "Directions", "btn-white", true) }}{% endif %}</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="grid">
+      <div><div class="fname">{{ d.name }}</div><p>{{ d.cuisine }} in {{ d.city }}.<br>{{ d.address }}</p></div>
+      {{ p.footer_cols(d, tel) }}
+    </div>
+    <div class="fbot">© <span class="yr"></span> {{ d.name }}. Thanks for supporting local.</div>
+  </div>
+</footer>
+{% endblock %}
