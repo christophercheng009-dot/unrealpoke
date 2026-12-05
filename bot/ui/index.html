@@ -158,6 +158,15 @@
           enable <b>Places API (New)</b> → Credentials. Restrict it to that API and set a daily quota.</p>
       </div>
       <div class="card">
+        <label for="brave"><b>Brave Search API key</b> <span class="tiny">(optional)</span></label>
+        <p class="tiny" id="brave-status"></p>
+        <input id="brave" type="password" placeholder="Paste a key to turn on web search" autocomplete="off">
+        <p class="tiny">When Google, Yelp and OpenStreetMap show no website, the scanner already tries likely web addresses
+          (e.g. kazumori.com) for free. With this key it also searches the web for the restaurant. A page only counts as
+          theirs if it shows their name and their phone number or street address. Brave gives $5 of free searches a month
+          (about 1,000 searches, roughly 2 per restaurant without a site) at api-dashboard.search.brave.com.</p>
+      </div>
+      <div class="card">
         <label for="cap-default"><b>Default Google requests per scan</b></label>
         <select id="cap-default"><option>20</option><option>40</option><option>80</option><option>150</option></select>
         <p class="tiny">Google returns up to 20 restaurants per request. Busy areas need more requests to cover the whole circle.</p>

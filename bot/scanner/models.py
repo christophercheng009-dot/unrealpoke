@@ -59,6 +59,8 @@ class Audit:
     opportunity: int = 0
     screenshots: dict[str, str] = field(default_factory=dict)
     rendered: bool = False
+    own_site_search: dict[str, Any] = field(default_factory=dict)  # see scanner/findsite.py
+    pitch_notes: list[str] = field(default_factory=list)          # extra talking points
     franchise: str = ""   # why it looks like a chain/franchise, found on its own site ('' = independent)
 
     @property
@@ -73,8 +75,8 @@ class Audit:
     @property
     def missing(self) -> list[str]:
         if self.pitch:
-            return self.pitch + [c.missing for c in self.listing_checks if c.status in (FAIL, WARN) and c.missing]
-        out = [c.missing for c in self.checks + self.listing_checks
+            return self.pitch_notes + self.pitch + [c.missing for c in self.listing_checks if c.status in (FAIL, WARN) and c.missing]
+        out = self.pitch_notes + [c.missing for c in self.checks + self.listing_checks
                if c.status in (FAIL, WARN) and c.missing]
         return out
 

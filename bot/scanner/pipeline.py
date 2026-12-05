@@ -21,7 +21,8 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from . import discover as disc
-from .audit import _finish_no_site, audit
+from .audit import _finish_no_site, audit, classify_url
+from .findsite import find_own_site
 from .chains import split_chains
 from .models import Audit, Restaurant
 from .render import Renderer
@@ -76,6 +77,11 @@ def write_outputs(audits: list[Audit], out: Path, meta: dict) -> None:
     write_csv(audits, out / "leads.csv")
     write_csv([a for a in audits if a.no_site], out / "no_website.csv")
     write_json(audits, out / "leads.json", meta)
+
+
+def _city_of(address: str) -> str:
+    parts = [p.strip() for p in (address or "").split(",")]
+    return parts[-3] if len(parts) >= 3 else ""
 
 
 def run_scan(opts: dict, emit: Emit, cancel: threading.Event | None = None) -> tuple[Path, list[Audit], dict]:
@@ -168,10 +174,27 @@ def run_scan(opts: dict, emit: Emit, cancel: threading.Event | None = None) -> t
                     renderers.append(rd)
                     if not rd.available and len(renderers) == 1:
                         log(f"Browser checks off: {rd.reason}")
+        listed = r.website
+        found = {}
+        if opts.get("find_sites", True) and classify_url(r.website)[0] != "has_site" and not cancel.is_set():
+            try:
+                found = find_own_site(r.name, r.phone, r.address, _city_of(r.address))
+            except Exception as e:
+                found = {"searched": [f"site search failed: {type(e).__name__}"]}
+            if found.get("url"):
+                r.website = found["url"]
+                r.sources.append("own-site search")
+                with lock:
+                    log(f"{r.name}: found their own site {found['url']} ({found['how']}, {found['why']})")
         try:
             a = audit(r, rd, f"{ix:03d}-{slugify(r.name)}", skip_franchise=skip_chains)
         except Exception as e:  # never let one weird site kill the whole scan
             a = _finish_no_site(Audit(restaurant=r, site_url=r.website), "down", f"audit failed: {type(e).__name__}")
+        if found:
+            a.own_site_search = {"listed": listed, **found}
+            if found.get("url") and a.has_site:
+                a.pitch_notes.append(f"Their website ({found['url']}) isn't linked from their Google listing"
+                                     + (f" (Google shows {listed})" if listed else "") + ", so most searchers never find it.")
         with lock:
             done[0] += 1
             if a.franchise and skip_chains:

@@ -496,6 +496,7 @@ async function loadState() {
   S.hasKey = st.has_key; S.cap = st.max_google_calls;
   $("#keywarn").hidden = st.has_key;
   $("#key-status").textContent = st.has_key ? `A key ending in …${st.key_hint} is saved.` : "No key saved yet.";
+  $("#brave-status").textContent = st.has_brave ? `A key ending in …${st.brave_hint} is saved.` : "No key saved: only likely web addresses are tried.";
   $("#opt-cap").value = [20, 40, 80, 150].includes(S.cap) ? S.cap : 40;
   $("#cap-default").value = $("#opt-cap").value;
   capNote();
@@ -504,7 +505,8 @@ async function loadState() {
 $("#save-settings").addEventListener("click", async () => {
   const body = { max_google_calls: +$("#cap-default").value };
   if ($("#key").value.trim()) body.google_key = $("#key").value.trim();
-  try { await api("/api/settings", body); $("#key").value = ""; await loadState();
+  if ($("#brave").value.trim()) body.brave_key = $("#brave").value.trim();
+  try { await api("/api/settings", body); $("#key").value = ""; $("#brave").value = ""; await loadState();
     $("#saved").hidden = false; setTimeout(() => ($("#saved").hidden = true), 2000); }
   catch (err) { toast(err.message, true); }
 });

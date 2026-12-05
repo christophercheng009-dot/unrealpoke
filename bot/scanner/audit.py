@@ -31,7 +31,7 @@ SOCIAL = {"instagram": "instagram.com", "facebook": "facebook.com", "tiktok": "t
 # Hosts that mean "this isn't really their own website".
 SOCIAL_HOSTS = ["facebook.com", "fb.com", "instagram.com", "linktr.ee", "linkin.bio", "beacons.ai", "tiktok.com",
                 "yelp.com", "google.com", "g.page", "business.site", "twitter.com", "x.com"]
-ORDERING_HOSTS = ["doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
+ORDERING_HOSTS = ["hey-restaurants.com", "restaurantguru.com", "zmenu.com", "menuism.com", "menuwithprice.com", "wheree.com", "top-rated.online", "doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
                   "seamless.com", "postmates.com", "slicelife.com", "menufy.com", "beyondmenu.com", "clover.com",
                   "square.site", "hotplate.com", "ezcater.com", "opentable.com", "resy.com", "exploretock.com",
                   "skytab.com", "mealkeyway.com", "cloveronline.com", "kwickmenu.com", "poi.place", "sevenrooms.com",
@@ -102,6 +102,11 @@ def normalize_url(url: str) -> str:
     if url and not re.match(r"^https?://", url, re.I):
         url = "http://" + url
     return url
+
+
+def _is_directory(host: str) -> bool:
+    from .findsite import is_directory
+    return is_directory(host)
 
 
 def classify_url(url: str) -> tuple[str, str]:
@@ -675,6 +680,10 @@ def no_site_pitch(a: Audit) -> list[str]:
     elif st == "social_only":
         out.append(f"Their only 'website' is a {host} page: many people can't browse it without logging in, "
                    "it looks unofficial, and they don't own it")
+    elif st == "ordering_only" and _is_directory(host):
+        out.append(f"The only 'website' search shows for them is a {host} page: a directory site that writes pages "
+                   "about restaurants. They don't run it, can't fix what it says, and it has no menu, story or "
+                   "ordering of their own")
     elif st == "ordering_only":
         out.append(f"Their 'website' is a {host} ordering page: they pay commission on every order and the "
                    "platform keeps the customer relationship, with no story, photos or catering info of their own")

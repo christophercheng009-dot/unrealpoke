@@ -267,6 +267,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({
                     "has_key": bool(os.environ.get("GOOGLE_PLACES_API_KEY")),
                     "key_hint": (os.environ.get("GOOGLE_PLACES_API_KEY") or "")[-4:],
+                    "has_brave": bool(os.environ.get("BRAVE_SEARCH_API_KEY")),
+                    "brave_hint": (os.environ.get("BRAVE_SEARCH_API_KEY") or "")[-4:],
                     "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
                     "running": JOB.running, "job": JOB.id,
                     "home": os.environ.get("SCOUT_HOME", ""),
@@ -357,6 +359,8 @@ class Handler(BaseHTTPRequestHandler):
             vals = {}
             if "google_key" in b:
                 vals["GOOGLE_PLACES_API_KEY"] = (b["google_key"] or "").strip()
+            if "brave_key" in b:
+                vals["BRAVE_SEARCH_API_KEY"] = (b["brave_key"] or "").strip()
             if "max_google_calls" in b:
                 vals["SCOUT_MAX_GOOGLE_CALLS"] = str(int(b["max_google_calls"]))
             if "home" in b:
