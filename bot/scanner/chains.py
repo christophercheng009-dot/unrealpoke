@@ -70,8 +70,12 @@ def chain_reason(r: Restaurant, domain_counts: Counter | None = None) -> str:
             return "website is a store-locator page"
         if re.search(r"/(station-finder|store-finder|find-a-store|menu/[^/]+-mall)", u.path or "", re.I):
             return "website is a store-finder page"
+        if re.search(r"(^|\.)(hilton|marriott|hyatt|sheraton|ihg|westin|doubletree|hamptoninn|embassysuites|radisson|wyndham)\.com$", host):
+            return "restaurant inside a hotel chain"
         city = _city(r.address)
-        if city and len(city) > 3 and re.sub(r"\W", "", city) in re.sub(r"\W", "", (u.path or "").lower()):
+        path = (u.path or "").lower()
+        if (city and len(city) > 3 and re.match(r"/(locations?|stores?|project|restaurants?|branch(es)?|shops?)/", path)
+                and re.sub(r"\W", "", city) in re.sub(r"\W", "", path)):
             return f"Google links to the {city.title()} page of a multi-location brand site"
         if USA_HOST_RX.search(host):
             return f"{host} is the US site of a larger brand"
