@@ -116,7 +116,20 @@ class BuildQueue:
                 self.current = self.pending.pop(0)
             scan_id, key = self.current
             try:
+                # Picked while the scan is still running: its results are saved when it finishes, so wait.
+                leads = REPORTS / scan_id / "leads.json"
+                if not leads.exists() and JOB.running:
+                    self.log.setdefault(key, []).append("Waiting for the scan to finish…")
+                    while not leads.exists() and JOB.running:
+                        time.sleep(2)
+                    time.sleep(1)  # let the scan finish writing
+                if not leads.exists():
+                    raise ValueError("This scan didn't finish, so it has no saved results to build from. Run it again.")
                 build_site(scan_id, key, emit=lambda kind, d: kind == "log" and self.log.setdefault(key, []).append(d["msg"]))
+            except ValueError as e:
+                self.errors[key] = str(e)
+            except KeyError:
+                self.errors[key] = "That restaurant isn't in the saved scan results (it may have been skipped as a franchise)."
             except Exception as e:
                 self.errors[key] = f"{type(e).__name__}: {e}"
             finally:
