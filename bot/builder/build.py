@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from scanner.audit import audit, score
 from scanner.models import Audit, CheckResult, Restaurant, MANUAL
 from scanner.pipeline import REPORTS, load_env, slugify
+from scanner.audit import classify_url
 from scanner.render import Renderer
 from builder import palette, reports
 from scanner.chains import lead_franchise_reason
@@ -291,7 +292,9 @@ def palette_inputs(scan_id: str, lead: dict, data: dict, images: Path) -> dict:
     photos = data.get("photos") or []
     own = [images / p["file"] for p in photos if p.get("source") == "their site" or _is_owner(p.get("credit", ""), data["name"])]
     rest = [images / p["file"] for p in photos if images / p["file"] not in own]
-    has_site = data.get("site_status") == "has_site"
+    # Their colors are only theirs on a custom site. Tock, Toast, Clover, SkyTab, Instagram and other platform
+    # pages use the platform's colors, so those fall back to the logo and photos.
+    has_site = data.get("site_status") == "has_site" and classify_url(data.get("old_site") or "")[0] == "has_site"
     return {"site_shot": site_shot if has_site and site_shot and site_shot.exists() else None,
             "css_colors": data.get("brand_colors") if has_site else None,
             "logo": images / data["logo"] if data.get("logo") else None,
@@ -331,7 +334,8 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     found = {k: len(v) for k, v in data["research"]["found"].items()}
     if found:
         say("Found " + ", ".join(f"{n} {k.replace('social:', '')}" for k, n in found.items()) + " link(s)")
-    say("Reading colors from " + ("their current site" if data.get("site_status") == "has_site" else "their logo and photos"))
+    if data.get("old_site") and classify_url(data["old_site"])[0] != "has_site":
+        data["brand_colors"], data["fonts"] = [], []  # a platform page's styling isn't theirs
     pal = palette.derive(**palette_inputs(scan_id, lead, data, out / "images"))
     theme = pick(data["cuisine"], data["name"], data["types"], data["brand_colors"], pal, data.get("fonts"))
     data["palette_from_site"] = theme["palette_from"] == "their current website"

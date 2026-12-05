@@ -33,7 +33,11 @@ SOCIAL_HOSTS = ["facebook.com", "fb.com", "instagram.com", "linktr.ee", "linkin.
                 "yelp.com", "google.com", "g.page", "business.site", "twitter.com", "x.com"]
 ORDERING_HOSTS = ["doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
                   "seamless.com", "postmates.com", "slicelife.com", "menufy.com", "beyondmenu.com", "clover.com",
-                  "square.site", "hotplate.com", "ezcater.com", "opentable.com", "resy.com"]
+                  "square.site", "hotplate.com", "ezcater.com", "opentable.com", "resy.com", "exploretock.com",
+                  "skytab.com", "mealkeyway.com", "cloveronline.com", "kwickmenu.com", "poi.place", "sevenrooms.com",
+                  "toast.site", "orderonlinemenu.com", "foodbooking.com", "gloriafood.com", "menupages.com",
+                  "allmenus.com", "sirved.com", "restaurantji.com", "chinesemenuonline.com", "orderspoon.com",
+                  "hungerrush.com", "ordering.app", "tryotter.com", "waiter.com", "smartonlineorder.com"]
 NOT_A_WEBSITE = SOCIAL_HOSTS + ORDERING_HOSTS
 FREE_SUBDOMAINS = ["wixsite.com", "squarespace.com", "weebly.com", "godaddysites.com", "github.io",
                    "wordpress.com", "square.site", "business.site", "blogspot.com", "webflow.io",
