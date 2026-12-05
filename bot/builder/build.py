@@ -1,0 +1,336 @@
+"""Build a one-page website for a lead from a scan, then grade it with the scanner.
+
+    from builder.build import build_site
+    result = build_site("arcadia-ca-20261204", lead_key, emit=print)
+
+Output: reports/<scan>/sites/<slug>/
+    index.html, images/, shots/ (phone/desktop screenshots), build.json (facts, changes, to-dos, scores)
+"""
+from __future__ import annotations
+
+import datetime as dt
+import functools
+import hashlib
+import json
+import re
+import shutil
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from scanner.audit import audit, score
+from scanner.models import Audit, CheckResult, Restaurant, MANUAL
+from scanner.pipeline import REPORTS, load_env, slugify
+from scanner.render import Renderer
+
+from . import changes as ch
+from .collect import gather
+from .theme import pick
+
+TEMPLATES = Path(__file__).parent / "templates"
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+G_DAY = {0: "Sunday", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday"}
+ICONS = {
+    "call": '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+    "map": '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    "order": '<svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
+    "menu": '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+}
+
+
+def lead_key(a: dict) -> str:
+    r = a["restaurant"]
+    return (r.get("google") or {}).get("place_id") or (r.get("osm") or {}).get("id") or f"{r['name']}|{r.get('address', '')}"
+
+
+def site_slug(a: dict) -> str:
+    return f"{slugify(a['restaurant']['name'])[:40]}-{hashlib.sha1(lead_key(a).encode()).hexdigest()[:6]}"
+
+
+# ---------------------------------------------------------------- hours
+def _hhmm(p: dict) -> str:
+    return f"{p.get('hour', 0):02d}:{p.get('minute', 0):02d}"
+
+
+def _pretty(t: str) -> str:
+    h, m = map(int, t.split(":"))
+    ap = "pm" if 12 <= h < 24 else "am"
+    h = h % 12 or 12
+    return f"{h}:{m:02d}{ap}" if m else f"{h}{ap}"
+
+
+def hours_from(data: dict) -> tuple[dict, list]:
+    """Google opening periods -> ({'Monday': [['11:00','21:00']]}, [('Monday', '11am – 9pm'), ...])."""
+    periods = data.get("periods") or []
+    by_day: dict[str, list] = {d: [] for d in DAYS}
+    if len(periods) == 1 and "close" not in periods[0]:      # open 24 hours
+        by_day = {d: [["00:00", "23:59"]] for d in DAYS}
+    else:
+        for p in periods:
+            o, c = p.get("open") or {}, p.get("close") or {}
+            if not o:
+                continue
+            by_day[G_DAY[o.get("day", 0)]].append([_hhmm(o), _hhmm(c) if c else "23:59"])
+    for d in by_day:
+        by_day[d].sort()
+    rows = []
+    if any(by_day.values()):
+        for d in DAYS:
+            w = by_day[d]
+            rows.append((d, ", ".join(f"{_pretty(o)} – {_pretty(c)}" for o, c in w) if w else "Closed"))
+    elif data.get("hours_text"):     # fall back to Google's text, e.g. "Monday: 11:00 AM – 9:00 PM"
+        for line in data["hours_text"]:
+            if ":" in line:
+                d, t = line.split(":", 1)
+                rows.append((d.strip(), t.strip()))
+    return {d: v for d, v in by_day.items() if v}, rows
+
+
+def jsonld(data: dict, by_day: dict, hero: str) -> str:
+    spec = []
+    for d, wins in by_day.items():
+        for o, c in wins:
+            spec.append({"@type": "OpeningHoursSpecification", "dayOfWeek": d, "opens": o, "closes": c})
+    obj = {"@context": "https://schema.org", "@type": "Restaurant", "name": data["name"],
+           "servesCuisine": data["cuisine"], "address": data["address"]}
+    if data.get("phone_intl") or data.get("phone"):
+        obj["telephone"] = data.get("phone_intl") or data["phone"]
+    if data.get("lat") is not None:
+        obj["geo"] = {"@type": "GeoCoordinates", "latitude": data["lat"], "longitude": data["lng"]}
+    if spec:
+        obj["openingHoursSpecification"] = spec
+    if hero:
+        obj["image"] = f"images/{hero}"
+    if data.get("menu_url"):
+        obj["hasMenu"] = data["menu_url"]
+    if data.get("email"):
+        obj["email"] = data["email"]
+    same = [v for v in data.get("socials", {}).values() if v]
+    if same:
+        obj["sameAs"] = same
+    if data.get("maps_url"):
+        obj["hasMap"] = data["maps_url"]
+    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+
+
+# ---------------------------------------------------------------- copy (facts only)
+def _join(xs: list[str]) -> str:
+    xs = [x for x in xs if x]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " & " + xs[-1] if xs else ""
+
+
+def context(data: dict, theme: dict) -> dict:
+    name, cuisine, city = data["name"], data["cuisine"], data["city"]
+    photos = data["photos"]
+    hero = photos[0] if photos else None
+    by_day, rows = hours_from(data)
+    tel = re.sub(r"[^\d+]", "", data.get("phone_intl") or data.get("phone") or "")
+
+    if data.get("order_url"):
+        primary = {"label": "Order Now", "href": data["order_url"], "ext": True}
+    elif data.get("reserve_url"):
+        primary = {"label": "Book a Table", "href": data["reserve_url"], "ext": True}
+    elif tel:
+        takes_orders = any(x in (data.get("services") or []) for x in ("Takeout", "Delivery", "Curbside pickup"))
+        primary = {"label": "Call to Order" if takes_orders else "Call Us", "href": f"tel:{tel}", "ext": False}
+    else:
+        primary = {"label": "Get Directions", "href": data.get("maps_url") or "#visit", "ext": bool(data.get("maps_url"))}
+
+    actions = []
+    if tel:
+        actions.append({"label": "Call", "href": f"tel:{tel}", "icon": ICONS["call"], "ext": False})
+    if data.get("maps_url"):
+        actions.append({"label": "Directions", "href": data["maps_url"], "icon": ICONS["map"], "ext": True})
+    if data.get("order_url"):
+        actions.append({"label": "Order", "href": data["order_url"], "icon": ICONS["order"], "ext": True, "main": True})
+    else:
+        actions.append({"label": "Menu", "href": "#menu", "icon": ICONS["menu"], "ext": False, "main": True})
+
+    words = name.split()
+    title_main, title_accent = (" ".join(words[:-1]), words[-1]) if 2 <= len(words) <= 5 and len(name) <= 32 else (name, "")
+    city_short = city.split(",")[0]
+    svc = data.get("services") or []
+    dining = [s for s in svc if s in ("Dine-in", "Takeout", "Delivery", "Curbside pickup")]
+
+    by_late = any(c >= "22:00" or c < o for wins in by_day.values() for o, c in wins)
+    hero_line = data["summary"]
+    if not hero_line:
+        noun = cuisine.lower() if cuisine.lower() not in ("restaurant", "food") else "restaurant"
+        hero_line = f"Your neighborhood {noun} in {city_short}."
+        extras = []
+        if dining:
+            extras.append(_join([s.lower() for s in dining]).capitalize())
+        if len(by_day) == 7:
+            extras.append("open 7 days" + (", late" if by_late else ""))
+        elif by_late:
+            extras.append("open late")
+        if extras:
+            hero_line += " " + ", ".join(extras)[0].upper() + ", ".join(extras)[1:] + "."
+    about_lead = data["summary"] or f"{name} serves {cuisine.lower()} at {data['short_address']}."
+    about_paras = [p for p in re.split(r"(?<=[.!?])\s{2,}|\n+", data["about"]) if p.strip()] if data["about"] else []
+    if not about_paras:
+        bits = []
+        if dining:
+            bits.append(f"Join us for {_join([s.lower() for s in dining])}.")
+        if data.get("rating") and data.get("reviews_count"):
+            bits.append(f"Guests rate us {data['rating']} out of 5 across {data['reviews_count']} Google reviews.")
+        about_paras = [" ".join(bits)] if bits else []
+
+    why = []
+    if data.get("rating") and data.get("reviews_count"):
+        why.append({"title": f"{data['rating']}★ on Google", "text": f"Rated by {data['reviews_count']} guests and counting."})
+    if dining:
+        why.append({"title": _join(dining), "text": "Eat in, pick up, or have it brought to you." if len(dining) > 1 else f"{dining[0]} available."})
+    open_days = len(by_day)
+    late = any(c >= "22:00" or c < o for wins in by_day.values() for o, c in wins)
+    if open_days == 7:
+        why.append({"title": "Open 7 days", "text": "Whenever the craving hits, we're here." + (" Open late, too." if late else "")})
+    elif late:
+        why.append({"title": "Open late", "text": "Here for the late-night crowd."})
+    extra = [s for s in svc if s not in dining][:3]
+    if extra and len(why) < 3:
+        why.append({"title": _join(extra), "text": "A little something for everyone."})
+    if len(why) < 3:
+        why.append({"title": f"Right in {city_short}", "text": data["short_address"]})
+
+    ticker = list(dict.fromkeys([cuisine, *dining, *extra[:2], city_short]
+                                + ([f"{data['rating']}★ on Google"] if data.get("rating") else [])))
+
+    rest = photos[1:]
+    about_pics = rest[:2]
+    case_pics = rest[2:6] if len(rest) >= 6 else []
+    gal_src = rest[6:] if len(rest) > 6 else rest[2:]
+    pattern = ["tall", "", "wide", "", "", "tall", "", ""]
+    gallery = [dict(p, cls=pattern[i % len(pattern)]) for i, p in enumerate(gal_src[:7])]
+
+    menu_blurb = ("Browse the full menu, then order online or give us a call." if data.get("menu_url")
+                  else "See our dishes and prices on Google, or give us a call. We're happy to help you choose.")
+    desc = data["summary"] or f"{name}: {cuisine.lower()} in {city}."
+    if data.get("rating"):
+        desc += f" Rated {data['rating']}★ by {data['reviews_count']} Google reviewers."
+    if by_day:
+        desc += " Hours, menu, directions" + (" and online ordering." if data.get("order_url") else " and phone.")
+    return {
+        "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3],
+        "title_main": title_main, "title_accent": title_accent, "hero_line": hero_line,
+        "meta_desc": desc[:300], "initial": name[:1].upper(),
+        "about_title": "Our story" if data["about"] else f"Welcome to {name}" if len(name) < 26 else "Welcome",
+        "about_lead": about_lead, "about_paras": about_paras, "about_pics": about_pics,
+        "why": why[:3], "why_title": f"Why {city_short} loves us" if len(city_short) < 18 else "Why guests love us",
+        "ticker": ticker, "case_pics": case_pics, "gallery": gallery,
+        "cater_photo": photos[-1] if photos else None, "menu_blurb": menu_blurb,
+        "hours_rows": rows, "hours_json": json.dumps(by_day),
+        "jsonld": jsonld(data, by_day, hero["file"] if hero else ""),
+        "map_q": f"{data['name']}, {data['address']}",
+        "cta_title": "Hungry yet?", "cta_line": f"{primary['label']}, or stop by {data['short_address']}.",
+    }
+
+
+def render(data: dict, theme: dict) -> tuple[str, dict]:
+    env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
+    ctx = context(data, theme)
+    return env.get_template("site.html").render(**ctx), ctx
+
+
+# ---------------------------------------------------------------- grade the new site with the scanner
+class _Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def grade(site_dir: Path, data: dict, lead: dict, say=lambda m: None) -> tuple[Audit, dict]:
+    """Serve the built site on 127.0.0.1 for a moment and run the same 23-point audit on it."""
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(site_dir)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/index.html"
+    try:
+        r = Restaurant(name=data["name"], website=url, address=data["address"], phone=data.get("phone", ""),
+                       google=(lead["restaurant"].get("google") or {}))
+        with Renderer(site_dir / "shots") as rd:
+            if not rd.available:
+                say(f"Phone & desktop test skipped ({rd.reason}); grading the code only")
+            a = audit(r, rd if rd.available else None, "new")
+    finally:
+        srv.shutdown()
+    # HTTPS, own domain and hosting happen when it's published, not in a local preview.
+    for c in a.checks:
+        if c.num in (7, 8, 18):
+            c.status, c.detail, c.missing = MANUAL, "Set up at launch (preview runs on this computer)", ""
+    score(a)
+    return a, a.screenshots
+
+
+# ---------------------------------------------------------------- main entry
+def find_lead(scan_id: str, key: str) -> tuple[dict, dict]:
+    data = json.loads((REPORTS / scan_id / "leads.json").read_text())
+    for a in data["results"]:
+        if lead_key(a) == key:
+            return a, data.get("meta", {})
+    raise KeyError("Lead not found in this scan")
+
+
+def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
+    load_env(override=True)
+    lead, meta = find_lead(scan_id, key)
+    name = lead["restaurant"]["name"]
+    slug = site_slug(lead)
+    out = REPORTS / scan_id / "sites" / slug
+    # Keep downloaded images between rebuilds (no repeat Google charges); refresh everything else.
+    for f in ("index.html", "build.json"):
+        (out / f).unlink(missing_ok=True)
+    shutil.rmtree(out / "shots", ignore_errors=True)
+    (out / "images").mkdir(parents=True, exist_ok=True)
+    cache = REPORTS / scan_id / "sites" / ".cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    say = lambda m: emit("log", {"msg": m, "key": key})
+
+    say(f"Collecting {name}'s details from Google" + (" and their current site" if lead.get("site_status") == "has_site" else ""))
+    data = gather(lead, out / "images", cache)
+    theme = pick(data["cuisine"], data["name"], data["types"], data["brand_colors"])
+    say(f"Designing: {theme['name']} style, {len(data['photos'])} photos, {len(data['reviews'])} reviews")
+    html, ctx = render(data, theme)
+    (out / "index.html").write_text(html, encoding="utf-8")
+
+    say("Grading the new site with the 23-point checklist")
+    new, shots = grade(out, data, lead, say)
+    changes, kept = ch.compute(lead, data, [c.to_dict() for c in new.checks], ctx["primary"]["label"])
+    todo = list(data["todo"])
+    if not any(c.num == 23 and c.status == "pass" for c in new.checks):
+        todo.append("Analytics: add free Cloudflare Web Analytics at launch so the owner can see visits")
+    if data["socials"].get("instagram"):
+        todo.append("Instagram: ask permission to use their Instagram photos (and add a live feed if they want it)")
+    else:
+        todo.append("Instagram: none found; ask if they have one to link")
+
+    result = {
+        "scan_id": scan_id, "key": key, "slug": slug, "name": data["name"],
+        "built": dt.datetime.now().isoformat(timespec="seconds"),
+        "path": f"sites/{slug}/index.html",
+        "old": {"status": lead.get("site_status"), "url": data["old_site"], "score": lead.get("site_score", 0),
+                "screenshots": lead.get("screenshots") or {}},
+        "new": {"score": new.site_score, "screenshots": {k: f"shots/{v}" for k, v in shots.items()},
+                "checks": [c.to_dict() for c in new.checks]},
+        "changes": changes, "kept": kept, "todo": todo,
+        "theme": {k: theme[k] for k in ("name", "accent", "ink", "paper", "display")},
+        "facts": {k: data[k] for k in ("cuisine", "city", "address", "phone", "email", "rating", "reviews_count",
+                                       "maps_url", "order_url", "menu_url", "socials", "services")},
+        "photo_credits": [{k: p.get(k) for k in ("file", "source", "credit", "credit_url")} for p in data["photos"]],
+    }
+    (out / "build.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    say(f"Done: new site scores {new.site_score}/100 (was {lead.get('site_score', 0)})")
+    emit("built", {"key": key, "build": result})
+    return result
+
+
+def list_builds(scan_id: str) -> dict:
+    """{lead_key: build.json} for every site built from this scan."""
+    out = {}
+    for f in (REPORTS / scan_id / "sites").glob("*/build.json"):
+        try:
+            b = json.loads(f.read_text())
+            out[b["key"]] = b
+        except (json.JSONDecodeError, KeyError):
+            continue
+    return out

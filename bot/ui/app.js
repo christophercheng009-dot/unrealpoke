@@ -16,6 +16,7 @@ const S = {
   scanId: null, meta: null, results: new Map(), status: {}, total: 0,
   filter: "best", sort: "opp", q: "", sel: null, pins: new Map(),
   hasKey: false, cap: 40,
+  builds: {}, bstate: { pending: [], current: null, log: {}, errors: {} }, poll: null,
 };
 
 /* ------------------------------------------------------------ API */
@@ -265,7 +266,7 @@ function leadCard(a) {
   const tagCls = NO_SITE.includes(a.site_status) ? "hot" : a.site_status === "blocked" ? "gray" : "warm";
   const tag = a.site_status !== "has_site" ? `<span class="tag ${tagCls}">${esc(STATUS_LABEL[a.site_status])}</span>`
     : `<span class="tag warm">Site ${a.site_score}</span>`;
-  const trk = st ? `<span class="tag blue">${esc(Object.fromEntries(TRACK)[st])}</span>` : "";
+  const trk = (st ? `<span class="tag blue">${esc(Object.fromEntries(TRACK)[st])}</span>` : "") + buildTag(k);
   const gap = (a.missing || [])[0] || "";
   el.innerHTML = `
     <div class="opp ${oppTone(a)}">${a.site_status === "blocked" ? "?" : a.opportunity}</div>
@@ -285,6 +286,7 @@ function filtered() {
       case "needs": return a.site_status === "has_site" && a.site_score < 70;
       case "tracked": return tracked;
       case "blocked": return a.site_status === "blocked" || a.no_site_confidence === "verify";
+      case "built": return !!S.builds[k];
       default: return true;
     }
   });
@@ -306,6 +308,7 @@ function renderLeads() {
     needs: all.filter(a => a.site_status === "has_site" && a.site_score < 70).length,
     tracked: all.filter(a => { const s = S.status[keyOf(a)]; return s && s.status && s.status !== "new"; }).length,
     blocked: all.filter(a => a.site_status === "blocked" || a.no_site_confidence === "verify").length,
+    built: Object.keys(S.builds).length,
     all: all.length,
   };
   $$("#tabs button").forEach(b => {
@@ -323,7 +326,7 @@ $("#sort").addEventListener("change", e => { S.sort = e.target.value; renderLead
 
 async function openScan(id) {
   const d = await api(`/api/scans/${encodeURIComponent(id)}`);
-  S.scanId = d.id; S.meta = d.meta || {}; S.status = d.status || {};
+  S.scanId = d.id; S.meta = d.meta || {}; S.status = d.status || {}; S.builds = d.builds || {};
   S.results = new Map(d.results.map(a => [keyOf(a), a]));
   if (S.meta.lat != null) { S.center = [S.meta.lat, S.meta.lng]; S.radiusMi = (S.meta.radius_m || MI) / MI; S.label = S.meta.location; }
   drawArea(); drawAllPins(); $("#legend").hidden = false;
@@ -341,7 +344,7 @@ async function openScan(id) {
   const base = `/reports/${encodeURIComponent(id)}`;
   $("#exports").innerHTML = `<a href="${base}/leads.csv">CSV</a><a href="${base}/no_website.csv">No-site CSV</a><a href="${base}/report.html" target="_blank">Report</a>`;
   S.filter = ns ? "best" : "all"; S.q = ""; $("#q").value = "";
-  renderLeads(); show("leads"); fitArea();
+  renderLeads(); show("leads"); fitArea(); pollBuilds();
 }
 
 /* ------------------------------------------------------------ detail drawer */
@@ -413,6 +416,7 @@ function renderDetail(k) {
       ${ring(blocked ? 0 : a.opportunity, "Opportunity", oppTone(a) === "hot" ? "#ff5d5d" : oppTone(a) === "warm" ? "#ffb547" : "#3ddc97")}
       ${ring(a.site_score, noSite ? "No site to score" : blocked ? "Not checked" : "Site score / 100", a.site_score >= 70 ? "#3ddc97" : a.site_score >= 50 ? "#ffb547" : "#ff5d5d")}
     </div>
+    <div class="sec" id="build-sec">${buildSection(k, a)}</div>
     <div class="sec">
       <h3>Track this lead</h3>
       <div class="track">${TRACK.map(([v, l]) => `<button data-s="${v}" class="${(st.status || "new") === v ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -425,6 +429,7 @@ function renderDetail(k) {
     <div style="height:20px"></div>`;
   $("#detail").hidden = false; $("#detail").scrollTop = 0;
   $$("#detail .track button").forEach(b => b.addEventListener("click", () => saveLead(k, { status: b.dataset.s })));
+  wireBuild(k);
   let nt; $("#note").addEventListener("input", e => { clearTimeout(nt); nt = setTimeout(() => saveLead(k, { note: e.target.value }, true), 600); });
   $$("#detail .shots img").forEach(img => img.addEventListener("click", () => {
     const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${img.src}" alt="">`;
@@ -517,3 +522,90 @@ $$(".rail-btn").forEach(b => b.addEventListener("click", () => show(b.dataset.vi
   $("#where-label").textContent = S.label;
   drawArea(); fitArea(); show("scan");
 })();
+
+
+/* ------------------------------------------------------------ site builder */
+const siteBase = b => `/reports/${encodeURIComponent(S.scanId)}/sites/${encodeURIComponent(b.slug)}/`;
+function buildTag(k) {
+  if (S.bstate.current === k) return `<span class="tag blue">Building…</span>`;
+  if (S.bstate.pending.includes(k)) return `<span class="tag gray">Queued</span>`;
+  if (S.builds[k]) return `<span class="tag ok">Site ${S.builds[k].new.score}</span>`;
+  return "";
+}
+function buildSection(k, a) {
+  const b = S.builds[k], busy = S.bstate.current === k || S.bstate.pending.includes(k), err = S.bstate.errors[k];
+  if (busy) {
+    const log = (S.bstate.log[k] || []).map(l => `<li>${esc(l)}</li>`).join("");
+    return `<h3>New website</h3><div class="building"><span class="spin"></span><ul>${log}</ul></div>`;
+  }
+  if (!b) {
+    return `<h3>New website</h3>
+      ${err ? `<div class="note warn">Build failed: ${esc(err)}</div>` : ""}
+      <button class="btn-build" id="build-one">✨ ${a.site_status === "has_site" ? "Build a redesign" : "Build their website"}</button>
+      <p class="tiny">Uses their real Google details, photos and reviews${a.site_status === "has_site" ? ", plus their logo, colors, story and links from the current site" : ""}. About 8¢ of Google usage; rebuilding later is free.</p>`;
+  }
+  const base = siteBase(b), old = b.old.score, nw = b.new.score;
+  const shots = Object.entries(b.new.screenshots || {}).map(([n, f]) =>
+    `<figure class="${n}"><img loading="lazy" src="${base}${encodeURIComponent(f).replace("%2F", "/")}?v=${encodeURIComponent(b.built)}" alt="New ${esc(n)} design"><figcaption>New site · ${n === "phone" ? "phone" : "computer"}</figcaption></figure>`).join("");
+  const changes = b.changes.map(c => `<li><b>${esc(c.change)}</b><span>${esc(c.why)}</span>${c.before ? `<small>Before: ${esc(c.before)}</small>` : ""}</li>`).join("");
+  return `<h3>New website</h3>
+    <div class="ba">
+      <div><small>${b.old.status === "has_site" ? "Current site" : "Today"}</small><b class="${old >= 70 ? "g" : old >= 50 ? "w" : "h"}">${b.old.status === "has_site" ? old : "None"}</b></div>
+      <div class="arrow">→</div>
+      <div><small>New site</small><b class="g">${nw}</b></div>
+      <div class="ba-btns"><a class="btn-mini main" href="${base}index.html" target="_blank" rel="noopener">Open preview ↗</a>
+        <button class="btn-mini" id="rebuild">Rebuild</button></div>
+    </div>
+    ${shots ? `<div class="shots">${shots}</div>` : ""}
+    <h3 style="margin-top:18px">${b.old.status === "has_site" ? "What we changed, and why" : "What the new site gives them"}</h3>
+    <ul class="changes">${changes}</ul>
+    ${b.kept.length ? `<h3 style="margin-top:18px">Kept from their current site</h3><div class="kept">${b.kept.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+    ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
+}
+function wireBuild(k) {
+  const go = () => queueBuilds([k]);
+  const one = $("#build-one"), re = $("#rebuild");
+  if (one) one.addEventListener("click", go);
+  if (re) re.addEventListener("click", go);
+  $$("#build-sec .shots img").forEach(img => img.addEventListener("click", () => {
+    const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${img.src}" alt="">`;
+    lb.addEventListener("click", () => lb.remove()); document.body.appendChild(lb);
+  }));
+}
+async function queueBuilds(keys) {
+  if (!S.scanId || !keys.length) return;
+  try {
+    const r = await api("/api/build", { scan_id: S.scanId, keys });
+    toast(r.queued ? `Building ${r.queued} site${r.queued > 1 ? "s" : ""}…` : "Already in the queue");
+    S.bstate.pending.push(...keys.filter(k => !S.bstate.pending.includes(k)));
+    refreshBuildUI(); pollBuilds();
+  } catch (err) { toast(err.message, true); }
+}
+function refreshBuildUI() {
+  if (S.sel && !$("#detail").hidden) {
+    const a = S.results.get(S.sel), sec = $("#build-sec");
+    if (a && sec) { sec.innerHTML = buildSection(S.sel, a); wireBuild(S.sel); }
+  }
+  if (S.view === "leads") renderLeads();
+}
+async function pollBuilds() {
+  clearTimeout(S.poll);
+  if (!S.scanId) return;
+  try {
+    const st = await api(`/api/builds/${encodeURIComponent(S.scanId)}`);
+    const before = JSON.stringify([S.bstate.current, S.bstate.pending, Object.keys(S.builds).length, S.bstate.log[S.sel]]);
+    const doneNow = Object.keys(st.builds).filter(k => !S.builds[k] || S.builds[k].built !== st.builds[k].built);
+    S.builds = st.builds; S.bstate = st;
+    const after = JSON.stringify([S.bstate.current, S.bstate.pending, Object.keys(S.builds).length, S.bstate.log[S.sel]]);
+    if (before !== after || doneNow.length) refreshBuildUI();
+    if (doneNow.length && Object.keys(st.builds).length && !st.current && !st.pending.length) toast("Site build finished ✓");
+    if (st.current || st.pending.length) S.poll = setTimeout(pollBuilds, 1500);
+  } catch { S.poll = setTimeout(pollBuilds, 4000); }
+}
+$("#build-top").addEventListener("click", () => {
+  const n = +$("#build-n").value;
+  const keys = filtered().filter(a => a.site_status !== "blocked" && !S.builds[keyOf(a)]).slice(0, n).map(keyOf);
+  if (!keys.length) return toast("Every lead in this list already has a site");
+  if (!confirm(`Build ${keys.length} website${keys.length > 1 ? "s" : ""} for the top leads in this list? About ${keys.length * 8}¢ of Google usage.`)) return;
+  queueBuilds(keys);
+});

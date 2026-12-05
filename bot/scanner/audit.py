@@ -436,12 +436,13 @@ def run_checks(p: Page, r: Restaurant) -> list[CheckResult]:
         rating_txt = f"Google {r.google['rating']}★ ({r.google.get('reviews', 0)} reviews)"
     if r.yelp.get("rating"):
         rating_txt += f"{'; ' if rating_txt else ''}Yelp {r.yelp['rating']}★ ({r.yelp.get('reviews', 0)})"
-    st = PASS if (reviews and (agg or widget)) else (WARN if reviews else FAIL)
+    shown = bool(re.search(r"\d\.\d\s*★.{0,60}?\d[\d,]*\s+(google\s+)?reviews", p.text, re.I))
+    st = PASS if (reviews and (agg or widget or shown)) else (WARN if reviews else FAIL)
     miss = "Doesn't show off reviews or ratings"
     if rating_txt and st != PASS:
         miss += f" even though they have {rating_txt}"
     C.append(mk(st, f"Review text {'yes' if reviews else 'no'}, rating markup {'yes' if agg else 'no'}, review widget "
-                    f"{'yes' if widget else 'no'}" + (f". Listings: {rating_txt}" if rating_txt else ""), miss))
+                    f"{'yes' if widget else 'no'}, rating shown {'yes' if shown else 'no'}" + (f". Listings: {rating_txt}" if rating_txt else ""), miss))
 
     # 13 --------------------------------------------------------------
     mk = _mk(13, "Easy to read", "Makes it good", 2)

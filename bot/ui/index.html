@@ -117,6 +117,7 @@
         <button data-f="nosite">No website</button>
         <button data-f="needs">Needs work</button>
         <button data-f="tracked">Tracked</button>
+        <button data-f="built">Sites built</button>
         <button data-f="blocked">Check by hand</button>
         <button data-f="all">All</button>
       </div>
@@ -129,6 +130,12 @@
           <option value="dist">Closest first</option>
           <option value="name">A–Z</option>
         </select>
+      </div>
+      <div class="bulk">
+        <span>Build sites for the top</span>
+        <select id="build-n" aria-label="How many"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
+        <span>in this list</span>
+        <button id="build-top">✨ Build</button>
       </div>
       <div class="leads" id="leads"></div>
     </section>

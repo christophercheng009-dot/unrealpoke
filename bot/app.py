@@ -74,6 +74,58 @@ class Job:
 JOB = Job()
 
 
+class BuildQueue:
+    """Builds sites one at a time in the background; the app polls /api/builds for progress."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.pending: list[tuple[str, str]] = []   # (scan_id, lead key)
+        self.current: tuple[str, str] | None = None
+        self.log: dict[str, list[str]] = {}
+        self.errors: dict[str, str] = {}
+        self.wake = threading.Event()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def add(self, scan_id: str, keys: list[str]) -> int:
+        with self.lock:
+            n = 0
+            for k in keys:
+                if (scan_id, k) != self.current and (scan_id, k) not in self.pending:
+                    self.pending.append((scan_id, k))
+                    self.errors.pop(k, None)
+                    self.log[k] = ["Waiting in line…"]
+                    n += 1
+        self.wake.set()
+        return n
+
+    def state(self, scan_id: str) -> dict:
+        with self.lock:
+            return {"current": self.current[1] if self.current and self.current[0] == scan_id else None,
+                    "pending": [k for s, k in self.pending if s == scan_id],
+                    "log": {k: v[-4:] for k, v in self.log.items()}, "errors": dict(self.errors)}
+
+    def _loop(self):
+        from builder.build import build_site
+        while True:
+            self.wake.wait()
+            with self.lock:
+                if not self.pending:
+                    self.wake.clear()
+                    continue
+                self.current = self.pending.pop(0)
+            scan_id, key = self.current
+            try:
+                build_site(scan_id, key, emit=lambda kind, d: kind == "log" and self.log.setdefault(key, []).append(d["msg"]))
+            except Exception as e:
+                self.errors[key] = f"{type(e).__name__}: {e}"
+            finally:
+                with self.lock:
+                    self.current = None
+
+
+BUILDS = BuildQueue()
+
+
 # ---------------------------------------------------------------- helpers
 _last_nominatim = [0.0]
 _nom_lock = threading.Lock()
@@ -221,7 +273,15 @@ class Handler(BaseHTTPRequestHandler):
                 st = d / "status.json"
                 data["status"] = json.loads(st.read_text()) if st.exists() else {}
                 data["id"] = d.name
+                from builder.build import list_builds
+                data["builds"] = list_builds(d.name)
                 return self.send_json(data)
+            if p.startswith("/api/builds/"):
+                from builder.build import list_builds
+                sid = p.split("/")[3]
+                if not safe_scan_dir(sid):
+                    return self.send_json({"error": "not found"}, 404)
+                return self.send_json({**BUILDS.state(sid), "builds": list_builds(sid)})
             if p == "/api/events":
                 return self.stream(int(q.get("since", 0)))
             return self.send_json({"error": "not found"}, 404)
@@ -285,6 +345,11 @@ class Handler(BaseHTTPRequestHandler):
                 vals["SCOUT_HOME"] = b["home"]
             save_env(vals)
             return self.send_json({"ok": True})
+        if p == "/api/build":
+            if not safe_scan_dir(b.get("scan_id", "")):
+                return self.send_json({"error": "Scan not found"}, 404)
+            keys = [k for k in (b.get("keys") or []) if isinstance(k, str)][:50]
+            return self.send_json({"ok": True, "queued": BUILDS.add(b["scan_id"], keys)})
         if p.startswith("/api/scans/") and p.endswith("/lead"):
             d = safe_scan_dir(p.split("/")[3])
             if not d:
