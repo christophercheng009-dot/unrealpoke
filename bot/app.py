@@ -239,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
             if p.startswith("/ui/"):
                 f = (UI / p[4:]).resolve()
                 return self.send_file(f) if UI.resolve() in f.parents else self.send_json({}, 404)
+            if p == "/reports/sites.html":
+                from builder.reports import write_all_overview
+                return self.send_file(write_all_overview())  # always fresh
             if p.startswith("/reports/"):
                 parts = p.split("/", 3)
                 d = safe_scan_dir(parts[2]) if len(parts) > 3 else None

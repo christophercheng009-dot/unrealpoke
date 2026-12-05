@@ -16,6 +16,7 @@ const S = {
   scanId: null, meta: null, results: new Map(), status: {}, total: 0,
   filter: "best", sort: "opp", q: "", sel: null, pins: new Map(),
   hasKey: false, cap: 40,
+  picked: new Set(),
   builds: {}, bstate: { pending: [], current: null, log: {}, errors: {} }, poll: null,
 };
 
@@ -215,7 +216,7 @@ async function finishLive(ok) {
   if (ok && S.scanId) {
     await openScan(S.scanId);
     const n = [...S.results.values()].filter(a => NO_SITE.includes(a.site_status)).length;
-    toast(`Scan complete: ${S.results.size} restaurants, ${n} without a real website`);
+    toast(`Scan complete: ${S.results.size} restaurants, ${n} without a real website. Tick the ones you want sites for.`);
   } else show("scan");
   loadHistory();
 }
@@ -258,22 +259,28 @@ function oppTone(a) {
   if (a.site_status === "blocked") return "gray";
   return a.opportunity >= 75 ? "hot" : a.opportunity >= 50 ? "warm" : "cool";
 }
-function leadCard(a) {
+function leadCard(a, pickable = false) {
   const r = a.restaurant, g = r.google || {}, k = keyOf(a);
   const el = document.createElement("div");
-  el.className = "lead" + (S.sel === k ? " sel" : "");
+  el.className = "lead" + (S.sel === k ? " sel" : "") + (pickable ? " pickable" : "") + (S.picked.has(k) ? " picked" : "");
   const st = S.status[k] && S.status[k].status && S.status[k].status !== "new" ? S.status[k].status : null;
   const tagCls = NO_SITE.includes(a.site_status) ? "hot" : a.site_status === "blocked" ? "gray" : "warm";
   const tag = a.site_status !== "has_site" ? `<span class="tag ${tagCls}">${esc(STATUS_LABEL[a.site_status])}</span>`
     : `<span class="tag warm">Site ${a.site_score}</span>`;
   const trk = (st ? `<span class="tag blue">${esc(Object.fromEntries(TRACK)[st])}</span>` : "") + buildTag(k);
   const gap = (a.missing || [])[0] || "";
-  el.innerHTML = `
+  const canPick = pickable && a.site_status !== "blocked";
+  el.innerHTML = `${pickable ? `<button class="pick" ${canPick ? "" : "disabled"} aria-pressed="${S.picked.has(k)}"
+      title="${canPick ? (S.builds[k] ? "Select to rebuild this site" : "Select to build a site") : "Couldn't check this one; open it to look by hand"}"
+      aria-label="Select ${esc(r.name)}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : ""}
     <div class="opp ${oppTone(a)}">${a.site_status === "blocked" ? "?" : a.opportunity}</div>
     <div style="min-width:0"><div class="nm">${esc(r.name)}</div>
       <div class="meta">${tag}${trk}${esc(gap)}</div></div>
     <div class="right">${g.rating ? `<b>${g.rating}★</b><br>${g.reviews || 0}` : (r.distance_m != null ? `${(r.distance_m / MI).toFixed(1)} mi` : "")}</div>`;
-  el.addEventListener("click", () => selectLead(k, true));
+  el.addEventListener("click", e => {
+    if (e.target.closest(".pick")) { e.stopPropagation(); if (canPick) togglePick(k); return; }
+    selectLead(k, true);
+  });
   return el;
 }
 function filtered() {
@@ -318,7 +325,8 @@ function renderLeads() {
   const list = filtered(), box = $("#leads");
   box.innerHTML = "";
   if (!list.length) box.innerHTML = `<div class="empty">Nothing here${S.q ? " for that search" : ""}.</div>`;
-  list.forEach(a => box.appendChild(leadCard(a)));
+  list.forEach(a => box.appendChild(leadCard(a, true)));
+  renderPickBar(list);
 }
 $$("#tabs button").forEach(b => b.addEventListener("click", () => { S.filter = b.dataset.f; renderLeads(); }));
 $("#q").addEventListener("input", e => { S.q = e.target.value; renderLeads(); });
@@ -342,7 +350,8 @@ async function openScan(id) {
     <div class="stat warm"><b>${all.filter(a => a.opportunity >= 60).length}</b><span>Strong</span></div>
     <div class="stat"><b>${(S.meta.chains_skipped || []).length}</b><span>Chains skipped</span></div>`;
   const base = `/reports/${encodeURIComponent(id)}`;
-  $("#exports").innerHTML = `<a href="${base}/leads.csv">CSV</a><a href="${base}/no_website.csv">No-site CSV</a><a href="${base}/report.html" target="_blank">Report</a>`;
+  $("#exports").innerHTML = `<a href="${base}/leads.csv">CSV</a><a href="${base}/no_website.csv">No-site CSV</a><a href="${base}/report.html" target="_blank">Report</a>` +
+    (Object.keys(S.builds).length ? `<a href="${base}/sites/index.html" target="_blank">Built sites</a>` : "");
   S.filter = ns ? "best" : "all"; S.q = ""; $("#q").value = "";
   renderLeads(); show("leads"); fitArea(); pollBuilds();
 }
@@ -602,10 +611,33 @@ async function pollBuilds() {
     if (st.current || st.pending.length) S.poll = setTimeout(pollBuilds, 1500);
   } catch { S.poll = setTimeout(pollBuilds, 4000); }
 }
-$("#build-top").addEventListener("click", () => {
-  const n = +$("#build-n").value;
-  const keys = filtered().filter(a => a.site_status !== "blocked" && !S.builds[keyOf(a)]).slice(0, n).map(keyOf);
-  if (!keys.length) return toast("Every lead in this list already has a site");
-  if (!confirm(`Build ${keys.length} website${keys.length > 1 ? "s" : ""} for the top leads in this list? About ${keys.length * 8}¢ of Google usage.`)) return;
-  queueBuilds(keys);
-});
+
+/* ------------------------------------------------------------ pick leads to build */
+function togglePick(k) {
+  S.picked.has(k) ? S.picked.delete(k) : S.picked.add(k);
+  renderLeads();
+}
+function renderPickBar(list) {
+  const bar = $("#pickbar"), n = S.picked.size;
+  const pickable = list.filter(a => a.site_status !== "blocked");
+  const allOn = pickable.length && pickable.every(a => S.picked.has(keyOf(a)));
+  const busy = S.bstate.pending.length + (S.bstate.current ? 1 : 0);
+  bar.classList.toggle("on", n > 0);
+  bar.innerHTML = n
+    ? `<div><b>${n} selected</b><small>${[...S.picked].filter(k => S.builds[k]).length ? "Already-built ones are rebuilt for free · " : ""}about ${[...S.picked].filter(k => !S.builds[k]).length * 8}¢ of Google usage</small></div>
+       <button class="lnk" id="pick-clear">Clear</button>
+       <button class="go" id="pick-build">✨ Build ${n} site${n > 1 ? "s" : ""}</button>`
+    : `<div><b>Pick restaurants to build sites for</b><small>${busy ? `${busy} building now…` : "Tap the circle on each lead you want"}</small></div>
+       ${pickable.length ? `<button class="lnk" id="pick-all">${allOn ? "Unselect" : "Select"} all ${pickable.length} in this list</button>` : ""}`;
+  const on = (id, fn) => { const b = $(id); if (b) b.addEventListener("click", fn); };
+  on("#pick-clear", () => { S.picked.clear(); renderLeads(); });
+  on("#pick-all", () => { pickable.forEach(a => allOn ? S.picked.delete(keyOf(a)) : S.picked.add(keyOf(a))); renderLeads(); });
+  on("#pick-build", async () => {
+    const keys = [...S.picked];
+    if (keys.length > 50) return toast("Pick 50 or fewer at a time", true);
+    if (keys.length >= 5 && !confirm(`Build ${keys.length} websites? About ${keys.filter(k => !S.builds[k]).length * 8}¢ of Google usage.`)) return;
+    S.picked.clear();
+    await queueBuilds(keys);
+  });
+}
+$("#open-sites").addEventListener("click", () => window.open("/reports/sites.html", "_blank"));

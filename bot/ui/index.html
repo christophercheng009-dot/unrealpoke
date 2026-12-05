@@ -26,6 +26,9 @@
     <button class="rail-btn" data-view="history" title="Past scans">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span>
     </button>
+    <button class="rail-btn" id="open-sites" title="All built websites (opens the overview)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/></svg><span>Sites</span>
+    </button>
     <div class="rail-spacer"></div>
     <button class="rail-btn" data-view="settings" title="Settings">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span>
@@ -131,13 +134,8 @@
           <option value="name">A–Z</option>
         </select>
       </div>
-      <div class="bulk">
-        <span>Build sites for the top</span>
-        <select id="build-n" aria-label="How many"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
-        <span>in this list</span>
-        <button id="build-top">✨ Build</button>
-      </div>
       <div class="leads" id="leads"></div>
+      <div class="pickbar" id="pickbar"></div>
     </section>
 
     <!-- HISTORY -->

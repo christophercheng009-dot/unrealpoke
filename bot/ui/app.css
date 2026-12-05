@@ -260,9 +260,6 @@ textarea:focus{border-color:var(--radar)}
 
 /* site builder */
 .tag.ok{background:rgba(61,220,151,.15);color:var(--ok)}
-.bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin:-2px 0 12px;background:var(--card);border:1px dashed var(--line2);border-radius:12px;padding:8px 10px}
-.bulk select{padding:4px 8px}
-.bulk button{margin-left:auto;border:0;border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer;background:var(--radar);color:#05130c}
 .btn-build{width:100%;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:1rem;cursor:pointer;background:linear-gradient(135deg,#7c5cff,#5aa9ff);color:#fff;box-shadow:0 10px 30px -10px rgba(124,92,255,.7)}
 .btn-build:hover{filter:brightness(1.08)}
 .building{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -286,3 +283,20 @@ textarea:focus{border-color:var(--radar)}
 .kept span{background:rgba(61,220,151,.1);color:var(--ok);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:600}
 .todo{margin:0;padding-left:18px;color:var(--muted);font-size:.84rem}
 .todo li{margin:4px 0}
+
+/* pick leads to build */
+.lead.pickable{grid-template-columns:26px 46px 1fr auto}
+.pick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);background:none;cursor:pointer;display:grid;place-items:center;padding:0;transition:.12s}
+.pick svg{width:15px;height:15px;fill:none;stroke:#05130c;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.pick:hover:not(:disabled){border-color:var(--radar)}
+.pick:disabled{opacity:.3;cursor:not-allowed}
+.lead.picked{border-color:var(--radar);background:linear-gradient(90deg,rgba(61,220,151,.08),var(--card) 60%)}
+.lead.picked .pick{background:var(--radar);border-color:var(--radar)}
+.lead.picked .pick svg{opacity:1}
+.pickbar{position:sticky;bottom:0;margin:14px -4px 0;display:flex;align-items:center;gap:10px;background:var(--panel,#10161d);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;box-shadow:0 -10px 30px -10px rgba(0,0,0,.6)}
+.pickbar.on{border-color:var(--radar)}
+.pickbar div{flex:1;min-width:0}
+.pickbar b{display:block;font-size:.9rem}
+.pickbar small{display:block;color:var(--muted);font-size:.76rem}
+.pickbar .lnk{background:none;border:0;color:var(--radar);font-weight:600;font-size:.82rem;cursor:pointer;padding:6px;white-space:nowrap}
+.pickbar .go{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#7c5cff,#5aa9ff);color:#fff;white-space:nowrap}

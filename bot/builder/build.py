@@ -24,6 +24,7 @@ from scanner.audit import audit, score
 from scanner.models import Audit, CheckResult, Restaurant, MANUAL
 from scanner.pipeline import REPORTS, load_env, slugify
 from scanner.render import Renderer
+from builder import reports
 
 from . import changes as ch
 from .collect import gather
@@ -320,6 +321,10 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     }
     (out / "build.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     say(f"Done: new site scores {new.site_score}/100 (was {lead.get('site_score', 0)})")
+    try:
+        reports.refresh(result)
+    except Exception as e:  # the site itself is fine; only the overview pages failed
+        say(f"Couldn't update the overview pages: {e}")
     emit("built", {"key": key, "build": result})
     return result
 
