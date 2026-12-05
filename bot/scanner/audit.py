@@ -121,6 +121,8 @@ def classify_url(url: str) -> tuple[str, str]:
     for bad in ORDERING_HOSTS:
         if host == bad or host.endswith("." + bad):
             return "ordering_only", bad
+    if _is_directory(host):   # auto-made directory page, e.g. name.restaurants-us.com
+        return "ordering_only", host.split(".", 1)[1]
     return "has_site", host
 
 

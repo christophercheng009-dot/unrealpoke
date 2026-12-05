@@ -42,9 +42,26 @@ GENERIC = {"restaurant", "restaurants", "the", "and", "cafe", "kitchen", "grill"
            "taco", "tacos", "pizza", "bbq", "thai", "chinese", "japanese", "korean", "mexican", "indian", "tea", "coffee"}
 
 
+# Auto-made "websites": one subdomain per restaurant on a generic restaurant domain,
+# e.g. kazu-mori.hey-restaurants.com, ajisenramentemplecity.restaurants-us.com.
+GENERIC_HOST_RX = re.compile(r"^[^.]+\.(?:(?:hey|top|best|local|find|my|the|all|us|usa)-?)?"
+                             r"(?:restaurants?|menus?|eateries|dining|foods?)(?:-?(?:us|usa|online|guide|near|hub|info|list|world))?\.[a-z.]+$")
+# What a directory page says that the restaurant's own site never would.
+DIRECTORY_TEXT_RX = re.compile(r"claim (this|your) (business|listing|restaurant)|is this your (business|restaurant)|"
+                               r"find (top|the best) restaurants near you|restaurants near (me|you)|"
+                               r"information (on this page )?may not be (accurate|up to date)|not affiliated with|"
+                               r"we are not the (owner|restaurant)|suggest an edit|nearby restaurants|similar restaurants|"
+                               r"people also (viewed|search)", re.I)
+
+
 def is_directory(url: str) -> bool:
-    h = urlparse(url if "//" in url else "//" + url).netloc.lower()
-    return any(d in h for d in DIRECTORY_HOSTS)
+    h = urlparse(url if "//" in url else "//" + url).netloc.lower().removeprefix("www.")
+    return any(d in h for d in DIRECTORY_HOSTS) or bool(GENERIC_HOST_RX.match(h))
+
+
+def directory_text(text: str) -> str:
+    m = DIRECTORY_TEXT_RX.search(text or "")
+    return m.group(0) if m else ""
 
 
 def core_name(name: str) -> str:
@@ -83,7 +100,7 @@ def _page_text(s: requests.Session, url: str, timeout=8) -> tuple[str, str]:
     return r.url, " ".join(soup.get_text(" ").split()) + " " + links
 
 
-def matches(text: str, name: str, phone: str, address: str) -> str:
+def matches(text: str, name: str, phone: str, address: str, host: str = "") -> str:
     """Why this page is theirs ('' if it isn't): their name plus their phone or street address."""
     low = text.lower()
     words = core_name(name).split()
@@ -97,6 +114,9 @@ def matches(text: str, name: str, phone: str, address: str) -> str:
     m = re.match(r"\s*(\d+)\s+(?:[NSEW]\.?\s+)?([A-Za-z]+)", address or "")
     if m and re.search(rf"\b{m.group(1)}\s+(?:[NSEW]\.?\s+)?{re.escape(m.group(2))}", text, re.I):
         return "shows their name and street address"
+    dom = host.lower().removeprefix("www.")
+    if dom and re.search(rf"[\w.+-]+@(?:[\w-]+\.)*{re.escape(dom)}\b", text, re.I):
+        return f"shows their name and an email address at {dom}"
     return ""
 
 
@@ -122,9 +142,9 @@ def find_own_site(name: str, phone: str, address: str, city: str, skip: set[str]
         final, text = _page_text(s, url)
         if len(text) < 400 and url.startswith("https://"):   # some small sites only work over http
             final, text = _page_text(s, "http://" + url[8:])
-        if not text or is_directory(final or url):
-            return None
-        why = matches(text, name, phone, address)
+        if not text or is_directory(final or url) or directory_text(text):
+            return None   # copies their phone/address too, but they don't run it
+        why = matches(text, name, phone, address, urlparse(final or url).netloc)
         return (final or url, why) if why else None
 
     # 1) Likely web addresses

@@ -30,7 +30,7 @@ menchie's|16 handles|somisomi|afters ice cream|salt & straw|handel's|rita's|spri
 lollicup|tea station|ten ren|tapioca express|yi fang|yifang|the alley|xing fu tang|machi machi|heytea|chun yang|
 wushiland|presotea|sunright|molly tea|chagee|mr\.? wish|omomo|nayuki|tp tea|bober tea|vivi bubble|möge tee|moge tee|
 it's boba time|boba time|chicha san chen|teaspoon|cha for tea|meet fresh|sweethoney|lady m|uncle tetsu|cruncheese|
-t-swirl|sul & beans|ramen nagi|mo-mo-paradise|momo paradise|bafang|santouka|tsujita|killer noodle|rakkan|
+t-swirl|sul & beans|ramen nagi|mo-mo-paradise|momo paradise|bafang|santouka|ajisen|kitakata ramen ban nai|hokkaido ramen santouka|yoshinoya|coco ichibanya|pepper lunch|gyu-kaku|gyukaku|shabu-shabu house|tasty pot|boiling point|chubby cattle|haidilao|little sheep|xiaolongkan|meet fresh|tim ho wan|din tai fung|tsujita|killer noodle|rakkan|
 coco ichibanya|curry house|yoshiharu|little sheep|liuyishou|xiaolongkan|tasty pot|101 noodle express|
 kang ho dong|tai er|baekjeong|charleys|chevron|extramile|shell|arco|ampm|am/pm|mobil|circle k|cvs|walgreens|rite aid|
 chuck e\.? cheese|dave & buster|round1|main event|top golf|topgolf|pho hoa|jamba juice|robeks|nekter|
