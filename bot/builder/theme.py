@@ -5,6 +5,8 @@ from __future__ import annotations
 import colorsys
 import re
 
+from builder import palette
+
 # (keywords, palette). Fonts are Google Fonts.
 PRESETS = [
     (r"taco|mexican|taqueria|burrito|latin|salvador|pupusa|peruvian|cuban",
@@ -60,22 +62,25 @@ def contrast_on_white(h: str) -> float:
     return 1.05 / (L + .05)
 
 
-def pick(cuisine: str, name: str, types: list[str], brand_colors: list[str]) -> dict:
+def pick(cuisine: str, name: str, types: list[str], brand_colors: list[str], pal: dict | None = None,
+         fonts: list[str] | None = None) -> dict:
+    """pal: colors read from the restaurant itself (palette.derive). Without it, a cuisine palette
+    (tinted with their brand color if their site has one). fonts: their own Google Fonts, kept on redesigns."""
     blob = " ".join([cuisine, name, " ".join(types)]).lower().replace("_", " ")
     theme = dict(next((p for rx, p in PRESETS if re.search(rx, blob)), DEFAULT))
-    if brand_colors:
-        # Use their own brand color, darkened until white text on it is readable.
-        c = brand_colors[0]
-        for _ in range(8):
-            if contrast_on_white(c) >= 4.5:
-                break
-            c = shade(c, .85)
-        theme["accent"] = c
-        theme["brand_color_used"] = brand_colors[0]
-    theme["accent_dk"] = shade(theme["accent"], .78)
-    theme["muted"] = shade(theme["ink"], 3.2) if theme["ink"] != "#000000" else "#6b645c"
-    theme["muted"] = "#6b645c"
-    theme["line"] = shade(theme["paper"], .9)
+    theme["palette_from"] = "a palette chosen for the cuisine"
+    if pal:
+        theme.update({k: pal[k] for k in ("paper", "ink", "accent_raw", "accent2", "dark", "swatches")})
+        theme["palette_from"] = pal["source"]
+    elif brand_colors:
+        theme["accent_raw"] = brand_colors[0]
+        theme["palette_from"] = "their brand color + a cuisine palette"
+    if fonts:
+        f = fonts[0]
+        heavy = [w for w in f["weights"] if w <= 800]
+        theme["display"], theme["display_w"], theme["upper"] = f["family"], str(max(heavy or [400])), False
+        theme["font_from"] = "their current website"
+    palette.finish(theme)
     fam = theme["display"].replace(" ", "+")
     theme["fonts_url"] = (f"https://fonts.googleapis.com/css2?family={fam}:wght@{theme['display_w']}"
                           f"&family=Inter:wght@400;500;600;700&display=swap")

@@ -78,8 +78,10 @@ def compute(lead: dict, data: dict, new_checks: list[dict], primary_label: str) 
     kept = []
     if data.get("logo"):
         kept.append("Your logo")
-    if data.get("brand_colors"):
-        kept.append("Your brand colors")
+    if lead.get("site_status") == "has_site" and (data.get("brand_colors") or data.get("palette_from_site")):
+        kept.append("Your color palette")
+    if data.get("fonts"):
+        kept.append(f"Your font ({data['fonts'][0]['family']})")
     if data.get("about"):
         kept.append("Your story text from the current site")
     if data.get("menu_url"):

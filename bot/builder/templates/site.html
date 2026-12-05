@@ -14,24 +14,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="{{ t.fonts_url }}" rel="stylesheet">
 <style>
-  :root{--ink:{{ t.ink }};--paper:{{ t.paper }};--accent:{{ t.accent }};--accent-dk:{{ t.accent_dk }};--accent2:{{ t.accent2 }};--muted:{{ t.muted }};--line:{{ t.line }}}
+  :root{--ink:{{ t.ink }};--paper:{{ t.paper }};--accent:{{ t.accent }};--accent-dk:{{ t.accent_dk }};--accent2:{{ t.accent2 }};--muted:{{ t.muted }};--line:{{ t.line }};--text:{{ t.text }};--text2:{{ t.text2 }};--card:{{ t.card }};--accent-lt:{{ t.accent_lt }};--accent-tx:{{ t.accent_tx }}{% if t.dark %};color-scheme:dark{% endif %}}
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{overflow-x:hidden;font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.6;font-size:16px}
+  body{overflow-x:hidden;font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--text);line-height:1.6;font-size:16px}
   a{color:inherit;text-decoration:none}
   img{display:block;max-width:100%}
   h1,h2,h3,.display{font-family:"{{ t.display }}",Georgia,serif;font-weight:{{ t.display_w }};line-height:1.02;letter-spacing:-.01em{% if t.upper %};text-transform:uppercase{% endif %}}
   .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent-tx)}
   .eyebrow::before{content:"";width:28px;height:2px;background:currentColor}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:14px 26px;font-weight:700;font-size:.92rem;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--ink);transition:transform .15s,background .15s,color .15s}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:14px 26px;font-weight:700;font-size:.92rem;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--text);transition:transform .15s,background .15s,color .15s}
   .btn:hover{transform:translateY(-2px)}
   .btn-accent{background:var(--accent);border-color:var(--accent);color:#fff}
   .btn-accent:hover{background:var(--accent-dk);border-color:var(--accent-dk)}
-  .btn-ink{background:var(--ink);color:#fff}
+  .btn-ink{background:var(--ink);border-color:var(--ink);color:#fff}
   .btn-line{background:transparent}
-  .btn-line:hover{background:var(--ink);color:#fff}
+  .btn-line:hover{background:var(--text);color:var(--paper)}
   .btn-white{border-color:#fff;color:#fff}
   .btn-white:hover{background:#fff;color:var(--ink)}
 
@@ -42,7 +42,7 @@
   .brand img{height:38px;width:auto;border-radius:6px;background:#fff;padding:2px}
   .brand span{font-family:"{{ t.display }}";font-weight:{{ t.display_w }};font-size:1.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis{% if t.upper %};text-transform:uppercase{% endif %}}
   .nav-links{display:flex;gap:30px;font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
-  .nav-links a{opacity:.8}.nav-links a:hover{opacity:1;color:var(--accent)}
+  .nav-links a{opacity:.8}.nav-links a:hover{opacity:1;color:var(--accent-lt)}
   nav .btn{min-height:42px;padding:10px 20px;font-size:.8rem}
   .burger{display:none;background:none;border:0;color:#fff;font-size:1.6rem;cursor:pointer;width:44px;height:44px}
   @media(max-width:880px){
@@ -59,7 +59,7 @@
   .hero .wrap{position:relative;z-index:2;padding-top:90px;padding-bottom:70px;width:100%}
   .hero .eyebrow{color:#fff}
   .hero h1{font-size:clamp(2.8rem,7.5vw,6rem);margin:18px 0 22px;max-width:900px}
-  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero h1 em{font-style:normal;color:var(--accent-lt)}
   .hero p{font-size:clamp(1.05rem,1.6vw,1.25rem);max-width:580px;opacity:.92;margin-bottom:30px}
   .hero .cta{display:flex;gap:14px;flex-wrap:wrap}
   .badges{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
@@ -83,10 +83,10 @@
   /* about */
   .about{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
   .about h2{font-size:clamp(2.3rem,5vw,4rem);margin:14px 0 26px}
-  .about p{color:#3a3530;margin-bottom:18px;font-size:1.05rem}
-  .about .lead{font-size:1.3rem;font-weight:600;color:var(--ink)}
+  .about p{color:var(--text2);margin-bottom:18px;font-size:1.05rem}
+  .about .lead{font-size:1.3rem;font-weight:600;color:var(--text)}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-  .chip{border:2px solid var(--ink);padding:6px 14px;font-weight:600;font-size:.85rem}
+  .chip{border:2px solid var(--text);padding:6px 14px;font-weight:600;font-size:.85rem}
   .about-pics{position:relative;height:600px}
   .about-pics img{position:absolute;object-fit:cover;box-shadow:0 30px 60px rgba(0,0,0,.18)}
   .about-pics .p1{width:68%;height:78%;left:0;top:0}
@@ -102,7 +102,7 @@
   .why .sec-head p{color:#b9b1a6}
   .vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#2a2a2a}
   .v{background:var(--ink);padding:44px 36px}
-  .v .n{font-family:"{{ t.display }}";font-weight:{{ t.display_w }};font-size:3rem;color:var(--accent);line-height:1}
+  .v .n{font-family:"{{ t.display }}";font-weight:{{ t.display_w }};font-size:3rem;color:var(--accent-lt);line-height:1}
   .v h3{font-size:1.45rem;margin:18px 0 12px}
   .v p{color:#b9b1a6}
   @media(max-width:860px){.vgrid{grid-template-columns:1fr}}
@@ -130,12 +130,12 @@
 
   /* reviews */
   .revs{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-  .rev{background:#fff;border:2px solid var(--ink);padding:34px;position:relative;box-shadow:8px 8px 0 var(--ink)}
-  .rev .q{font-family:"{{ t.display }}";font-size:4rem;color:var(--accent);line-height:.6;height:30px}
+  .rev{background:var(--card);border:2px solid var(--text);padding:34px;position:relative;box-shadow:8px 8px 0 var(--text)}
+  .rev .q{font-family:"{{ t.display }}";font-size:4rem;color:var(--accent-tx);line-height:.6;height:30px}
   .rev p{font-size:1.02rem;margin:10px 0 22px}
   .rev b{font-size:.9rem}
   .rev span{display:block;color:var(--muted);font-size:.82rem}
-  .stars{color:var(--accent);letter-spacing:3px;margin-bottom:6px}
+  .stars{color:var(--accent-tx);letter-spacing:3px;margin-bottom:6px}
   .rating-big{display:flex;align-items:center;gap:16px;margin-top:40px;flex-wrap:wrap}
   .rating-big b{font-family:"{{ t.display }}";font-size:3rem;line-height:1}
   @media(max-width:900px){.revs{grid-template-columns:1fr}}
@@ -149,9 +149,9 @@
   .catering p{opacity:.9;margin-bottom:30px;font-size:1.08rem}
 
   /* visit */
-  .visit{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
+  .visit{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--text)}
   .visit > div{padding:50px}
-  .visit .info{background:#fff}
+  .visit .info{background:var(--card)}
   .visit h2{font-size:clamp(2.2rem,4vw,3.2rem);margin:14px 0 30px}
   .row{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
   .row dd{overflow-wrap:anywhere}
@@ -161,7 +161,7 @@
   .hours-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.97rem}
   .hours-tbl td{padding:10px 0;border-top:1px solid var(--line)}
   .hours-tbl td:first-child{font-weight:600;width:34%;position:relative}
-  .hours-tbl td:last-child{text-align:right;color:#3a3530}
+  .hours-tbl td:last-child{text-align:right;color:var(--text2)}
   .hours-tbl td.closed{color:var(--muted)}
   .hours-tbl tr.today td{color:var(--accent)}
   .hours-tbl tr.today td:first-child::before{content:"";position:absolute;left:-14px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
@@ -232,6 +232,7 @@
     </div>
     <div class="cta">
       <a class="btn btn-accent" href="{{ primary.href }}"{% if primary.ext %} target="_blank" rel="noopener"{% endif %}>{{ primary.label }}</a>
+      {% if d.reserve_url and primary.href != d.reserve_url %}<a class="btn btn-white" href="{{ d.reserve_url }}" target="_blank" rel="noopener">Book a Table</a>{% endif %}
       <a class="btn btn-white" href="#menu">See the Menu</a>
       {% if d.maps_url %}<a class="btn btn-white" href="{{ d.maps_url }}" target="_blank" rel="noopener">Get Directions</a>{% endif %}
     </div>
@@ -281,7 +282,8 @@
     <div class="menu-cta reveal">
       {% if d.menu_url %}<a class="btn btn-ink" href="{{ d.menu_url }}" target="_blank" rel="noopener">View Full Menu</a>{% elif d.maps_url %}<a class="btn btn-ink" href="{{ d.maps_url }}" target="_blank" rel="noopener">See Menu &amp; Photos on Google</a>{% endif %}
       {% if d.order_url %}<a class="btn btn-accent" href="{{ d.order_url }}" target="_blank" rel="noopener">Order Online</a>{% endif %}
-      {% if d.phone %}<a class="btn btn-line" href="tel:{{ tel }}">Call to Order · {{ d.phone }}</a>{% endif %}
+      {% if d.reserve_url %}<a class="btn btn-accent" href="{{ d.reserve_url }}" target="_blank" rel="noopener">Book a Table</a>{% endif %}
+      {% if d.phone %}<a class="btn btn-line" href="tel:{{ tel }}">{{ "Call to Order" if takeaway else "Call Us" }} · {{ d.phone }}</a>{% endif %}
     </div>
   </div>
 </section>
@@ -332,6 +334,7 @@
           {% if hours_rows %}<div class="row full"><dt class="hours-dt"><span>Hours</span><span class="status" id="v-status" hidden></span></dt>
             <dd><table class="hours-tbl" id="hours-tbl">{% for day, txt in hours_rows %}<tr data-day="{{ day }}"><td>{{ day }}</td><td{% if txt == "Closed" %} class="closed"{% endif %}>{{ txt }}</td></tr>{% endfor %}</table></dd></div>{% endif %}
           {% if d.phone %}<div class="row"><dt>Phone</dt><dd><a href="tel:{{ tel }}">{{ d.phone }}</a></dd></div>{% endif %}
+          {% if d.reserve_url %}<div class="row"><dt>Reservations</dt><dd><a href="{{ d.reserve_url }}" target="_blank" rel="noopener">Book{% if d.reserve_platform %} on {{ d.reserve_platform }}{% endif %} ↗</a></dd></div>{% endif %}
           {% if d.email %}<div class="row"><dt>Email</dt><dd><a href="mailto:{{ d.email }}">{{ d.email }}</a></dd></div>{% endif %}
         </dl>
         <div class="visit-cta">
@@ -363,10 +366,11 @@
         {% if d.phone %}<li><a href="tel:{{ tel }}">{{ d.phone }}</a></li>{% endif %}
         {% if d.maps_url %}<li><a href="{{ d.maps_url }}" target="_blank" rel="noopener">Directions</a></li>{% endif %}
         {% if d.order_url %}<li><a href="{{ d.order_url }}" target="_blank" rel="noopener">Order online</a></li>{% endif %}
+        {% if d.reserve_url %}<li><a href="{{ d.reserve_url }}" target="_blank" rel="noopener">Reservations</a></li>{% endif %}
         {% if d.email %}<li><a href="mailto:{{ d.email }}">Email us</a></li>{% endif %}
       </ul></div>
       <div><h4>Follow</h4><ul>
-        {% for k, label in [("instagram","Instagram"),("facebook","Facebook"),("tiktok","TikTok"),("yelp","Yelp"),("x","X")] %}{% if d.socials[k] %}<li><a href="{{ d.socials[k] }}" target="_blank" rel="noopener">{{ label }}</a></li>{% endif %}{% endfor %}
+        {% for k, label in [("instagram","Instagram"),("facebook","Facebook"),("tiktok","TikTok"),("yelp","Yelp"),("x","X"),("youtube","YouTube"),("rednote","RedNote")] %}{% if d.socials[k] %}<li><a href="{{ d.socials[k] }}" target="_blank" rel="noopener">{{ label }}</a></li>{% endif %}{% endfor %}
         {% if d.maps_url %}<li><a href="{{ d.maps_url }}" target="_blank" rel="noopener">Google reviews</a></li>{% endif %}
       </ul></div>
     </div>

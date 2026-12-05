@@ -554,6 +554,14 @@ function buildTag(k) {
   if (S.builds[k]) return `<span class="tag ok">Site ${S.builds[k].new.score}</span>`;
   return "";
 }
+function linksBox(k) {
+  const links = (S.status[k] && S.status[k].links) || [];
+  return `<div class="found-links">
+      <label for="links-in"><b>Links you found</b> <small>Instagram bio link, Tock / Resy / OpenTable, menu, ordering, Linktree… one per line</small></label>
+      <textarea id="links-in" rows="${Math.max(2, links.length + 1)}" placeholder="https://www.exploretock.com/…">${esc(links.join("\n"))}</textarea>
+      <p class="tiny">The builder also follows every link it can open by itself. Instagram, Yelp and Tock pages need a login or block bots, so paste what you see there.</p>
+    </div>`;
+}
 function buildSection(k, a) {
   const b = S.builds[k], busy = S.bstate.current === k || S.bstate.pending.includes(k), err = S.bstate.errors[k];
   if (busy) {
@@ -563,6 +571,7 @@ function buildSection(k, a) {
   if (!b) {
     return `<h3>New website</h3>
       ${err ? `<div class="note warn">Build failed: ${esc(err)}</div>` : ""}
+      ${linksBox(k)}
       <button class="btn-build" id="build-one">✨ ${a.site_status === "has_site" ? "Build a redesign" : "Build their website"}</button>
       <p class="tiny">Uses their real Google details, photos and reviews${a.site_status === "has_site" ? ", plus their logo, colors, story and links from the current site" : ""}. About 8¢ of Google usage; rebuilding later is free.</p>`;
   }
@@ -582,13 +591,25 @@ function buildSection(k, a) {
     <h3 style="margin-top:18px">${b.old.status === "has_site" ? "What we changed, and why" : "What the new site gives them"}</h3>
     <ul class="changes">${changes}</ul>
     ${b.kept.length ? `<h3 style="margin-top:18px">Kept from their current site</h3><div class="kept">${b.kept.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-    ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
+    ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div style="margin-top:18px">${linksBox(k)}<button class="btn-mini" id="rebuild2">Rebuild with these links</button></div>
+    <p class="tiny" style="margin-top:10px"><a href="${base}report.html" target="_blank" rel="noopener">Full change report ↗</a> · colors from ${esc(b.theme.palette_from || "a cuisine palette")}</p>`;
 }
 function wireBuild(k) {
   const go = () => queueBuilds([k]);
-  const one = $("#build-one"), re = $("#rebuild");
-  if (one) one.addEventListener("click", go);
-  if (re) re.addEventListener("click", go);
+  const one = $("#build-one"), re = $("#rebuild"), re2 = $("#rebuild2"), box = $("#links-in");
+  const saveLinks = async () => {
+    if (!box) return;
+    const links = box.value.split(/\s+/).map(x => x.trim()).filter(x => /^https?:\/\//i.test(x));
+    const bad = box.value.split(/\s+/).filter(x => x && !/^https?:\/\//i.test(x));
+    if (bad.length) toast(`Skipped ${bad.length} line(s) that aren't links (start with https://)`, true);
+    await saveLead(k, { links }, true);
+  };
+  if (box) box.addEventListener("change", saveLinks);
+  const goSave = async () => { await saveLinks(); go(); };
+  if (one) one.addEventListener("click", goSave);
+  if (re) re.addEventListener("click", goSave);
+  if (re2) re2.addEventListener("click", goSave);
   $$("#build-sec .shots img").forEach(img => img.addEventListener("click", () => {
     const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${img.src}" alt="">`;
     lb.addEventListener("click", () => lb.remove()); document.body.appendChild(lb);

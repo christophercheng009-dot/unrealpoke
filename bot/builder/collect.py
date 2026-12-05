@@ -20,6 +20,8 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from builder.research import best, dig, platform
+
 from scanner.audit import (MAP_DOMAINS, ORDER_DOMAINS, RESERVE_DOMAINS, UA, classify_url, looks_blocked,
                            normalize_url)
 
@@ -114,6 +116,28 @@ def _colors(html: str, soup: BeautifulSoup) -> list[str]:
     return list(dict.fromkeys(found))[:4]
 
 
+BODY_FONTS = {"open sans", "roboto", "lato", "source sans pro", "source sans 3", "noto sans", "inter", "arial",
+              "poppins", "nunito", "pt sans", "work sans", "raleway"}
+
+
+def _fonts(html: str) -> list[dict]:
+    """Google Fonts their site loads, with the weights it loads: [{"family", "weights"}], display font first."""
+    out = {}
+    for url in re.findall(r"fonts\.googleapis\.com/css2?\?[^\"'\s)>]+", html):
+        url = url.replace("&amp;", "&")
+        for spec in re.findall(r"family=([^&]+)", url):
+            for fam in spec.split("|"):  # old css API joins families with |
+                name, _, rest = fam.partition(":")
+                name = name.replace("+", " ").strip()
+                if not name or len(name) > 40:
+                    continue
+                ws = {int(w) for w in re.findall(r"(?<![\d.])([1-9]00)(?!\d)", rest)} or {400}
+                out.setdefault(name, set()).update(ws)
+    fonts = [{"family": k, "weights": sorted(v)} for k, v in out.items()]
+    fonts.sort(key=lambda f: f["family"].lower() in BODY_FONTS)
+    return fonts
+
+
 def _about(soup: BeautifulSoup, name: str) -> str:
     """The best 'our story' paragraph on their site, if they wrote one."""
     cues = re.compile(r"\b(our story|about|family|founded|since (19|20)\d\d|tradition|recipe|chef|owner|"
@@ -171,6 +195,7 @@ def scrape_site(url: str, dest: Path) -> dict:
         out["catering_url"] = cat[0]
     out["about"] = _about(soup, soup.title.string if soup.title and soup.title.string else "")
     out["colors"] = _colors(html, soup)
+    out["fonts"] = _fonts(html)
     desc = soup.find("meta", attrs={"name": re.compile("^description$", re.I)})
     out["description"] = (desc.get("content") or "").strip() if desc else ""
 
@@ -233,7 +258,7 @@ def city_of(details: dict, address: str) -> str:
     return ", ".join(parts[-3:-1]) if len(parts) >= 3 else address
 
 
-def gather(lead: dict, assets: Path, cache_dir: Path | None = None) -> dict:
+def gather(lead: dict, assets: Path, cache_dir: Path | None = None, extra_links: list[str] | None = None) -> dict:
     """Everything the site template needs, from Google + their current site + the scan."""
     r = lead["restaurant"]
     g = r.get("google") or {}
@@ -260,6 +285,24 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None) -> dict:
         if osm.get(k) and k not in socials:
             v = osm[k]
             socials[k] = v if v.startswith("http") else f"https://www.{k}.com/{v.lstrip('@')}"
+
+    # Dig deeper: follow every link we have to their booking, ordering, menu and social pages.
+    seeds = [(u, "you added") for u in (extra_links or [])]
+    seeds += [(r.get("website") or "", "Google listing"), (site_url, "Google listing"), (osm.get("website", ""), "OpenStreetMap")]
+    seeds += [(v, "their site") for v in socials.values()]
+    for k in ("menu_url", "order_url", "reserve_url", "catering_url"):
+        if current.get(k):
+            seeds.append((current[k], "their site"))
+    research = dig(r["name"], seeds, site_url if status == "has_site" else "")
+    fnd = research["found"]
+    for kind in list(fnd):
+        if kind.startswith("social:"):
+            net = kind.split(":")[1]
+            if net in ("instagram", "facebook", "tiktok", "yelp", "x", "youtube", "rednote"):
+                socials.setdefault(net, fnd[kind][0]["url"])
+    reserve_url = current.get("reserve_url", "") or best(fnd, "reserve")
+    order_url = order_url or best(fnd, "order")
+    mailto = best(fnd, "email")
 
     photos = list(current.get("photos") or [])
     if len(photos) < 6:
@@ -294,10 +337,13 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None) -> dict:
         "price_level": details.get("priceLevel", ""),
         "services": services, "reviews": reviews[:3], "photos": photos,
         "about": current.get("about", ""), "description": current.get("description", ""),
-        "menu_url": current.get("menu_url", ""), "menu_is_pdf": current.get("menu_is_pdf", False),
-        "order_url": order_url, "reserve_url": current.get("reserve_url", ""),
-        "catering_url": current.get("catering_url", ""), "email": current.get("email", "") or osm.get("email", ""),
+        "menu_url": current.get("menu_url", "") or best(fnd, "menu"), "menu_is_pdf": current.get("menu_is_pdf", False),
+        "order_url": order_url, "reserve_url": reserve_url, "reserve_platform": platform(reserve_url) if reserve_url else "",
+        "catering_url": current.get("catering_url", "") or best(fnd, "catering"),
+        "email": current.get("email", "") or osm.get("email", "") or (mailto[7:].split("?")[0] if mailto else ""),
+        "research": research, "reservable": bool(details.get("reservable")),
         "socials": socials, "logo": current.get("logo", ""), "brand_colors": current.get("colors", []),
+        "fonts": current.get("fonts", []),
         "old_site": site_url if status == "has_site" else "", "site_status": status,
         "from_current_site": bool(current),
     }
@@ -308,8 +354,15 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None) -> dict:
         todo.append("Photos: preview uses Google Maps photos with credit; swap in the owner's own photos before launch")
     if not data["about"]:
         todo.append("Story: ask the owner a few lines about who they are (the 'About' text is a placeholder built from facts)")
-    if not data["order_url"]:
+    takeaway = any(x in services for x in ("Takeout", "Delivery", "Curbside pickup"))
+    if not data["order_url"] and (takeaway or not data["reserve_url"]):
         todo.append("Online ordering: ask if they use DoorDash/Toast/Square etc. to add an Order button")
+    if data["reservable"] and not data["reserve_url"]:
+        todo.append("Reservations: Google says they take reservations but no booking link was found "
+                    "(check their Instagram bio or ask: Tock, Resy, OpenTable?)")
+    if socials.get("instagram") and not extra_links:
+        todo.append("Instagram: open their bio; if it links to booking, ordering or a Linktree, paste it into "
+                    "'Links you found' and rebuild")
     if not data["hours_text"]:
         todo.append("Hours: not on Google; get them from the owner")
     if not data["email"]:

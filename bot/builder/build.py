@@ -24,7 +24,7 @@ from scanner.audit import audit, score
 from scanner.models import Audit, CheckResult, Restaurant, MANUAL
 from scanner.pipeline import REPORTS, load_env, slugify
 from scanner.render import Renderer
-from builder import reports
+from builder import palette, reports
 from scanner.chains import lead_franchise_reason
 
 from . import changes as ch
@@ -130,10 +130,12 @@ def context(data: dict, theme: dict) -> dict:
     by_day, rows = hours_from(data)
     tel = re.sub(r"[^\d+]", "", data.get("phone_intl") or data.get("phone") or "")
 
-    if data.get("order_url"):
-        primary = {"label": "Order Now", "href": data["order_url"], "ext": True}
-    elif data.get("reserve_url"):
+    takeaway = any(x in (data.get("services") or []) for x in ("Takeout", "Delivery", "Curbside pickup"))
+    book_first = data.get("reserve_url") and (not data.get("order_url") or not takeaway)
+    if book_first:
         primary = {"label": "Book a Table", "href": data["reserve_url"], "ext": True}
+    elif data.get("order_url"):
+        primary = {"label": "Order Now", "href": data["order_url"], "ext": True}
     elif tel:
         takes_orders = any(x in (data.get("services") or []) for x in ("Takeout", "Delivery", "Curbside pickup"))
         primary = {"label": "Call to Order" if takes_orders else "Call Us", "href": f"tel:{tel}", "ext": False}
@@ -145,7 +147,9 @@ def context(data: dict, theme: dict) -> dict:
         actions.append({"label": "Call", "href": f"tel:{tel}", "icon": ICONS["call"], "ext": False})
     if data.get("maps_url"):
         actions.append({"label": "Directions", "href": data["maps_url"], "icon": ICONS["map"], "ext": True})
-    if data.get("order_url"):
+    if book_first:
+        actions.append({"label": "Book", "href": data["reserve_url"], "icon": ICONS["order"], "ext": True, "main": True})
+    elif data.get("order_url"):
         actions.append({"label": "Order", "href": data["order_url"], "icon": ICONS["order"], "ext": True, "main": True})
     else:
         actions.append({"label": "Menu", "href": "#menu", "icon": ICONS["menu"], "ext": False, "main": True})
@@ -215,7 +219,7 @@ def context(data: dict, theme: dict) -> dict:
     if by_day:
         desc += " Hours, menu, directions" + (" and online ordering." if data.get("order_url") else " and phone.")
     return {
-        "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3],
+        "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3], "takeaway": takeaway,
         "title_main": title_main, "title_accent": title_accent, "hero_line": hero_line,
         "meta_desc": desc[:300], "initial": name[:1].upper(),
         "about_title": "Our story" if data["about"] else f"Welcome to {name}" if len(name) < 26 else "Welcome",
@@ -265,6 +269,35 @@ def grade(site_dir: Path, data: dict, lead: dict, say=lambda m: None) -> tuple[A
 
 
 # ---------------------------------------------------------------- main entry
+def user_links(scan_id: str, key: str) -> list[str]:
+    """Links you pasted into 'Links you found' for this lead in the app."""
+    st = REPORTS / scan_id / "status.json"
+    try:
+        return [u for u in (json.loads(st.read_text()).get(key, {}).get("links") or []) if u.startswith("http")]
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _is_owner(credit: str, name: str) -> bool:
+    a = re.sub(r"[^a-z0-9]", "", credit.lower())
+    b = re.sub(r"[^a-z0-9]", "", name.lower())
+    return bool(a) and len(a) >= 4 and (a in b or b[:10] in a)
+
+
+def palette_inputs(scan_id: str, lead: dict, data: dict, images: Path) -> dict:
+    """What to read colors from: their current site (redesigns), else their logo and photos."""
+    shot = (lead.get("screenshots") or {}).get("desktop")
+    site_shot = REPORTS / scan_id / "screenshots" / shot if shot else None
+    photos = data.get("photos") or []
+    own = [images / p["file"] for p in photos if p.get("source") == "their site" or _is_owner(p.get("credit", ""), data["name"])]
+    rest = [images / p["file"] for p in photos if images / p["file"] not in own]
+    has_site = data.get("site_status") == "has_site"
+    return {"site_shot": site_shot if has_site and site_shot and site_shot.exists() else None,
+            "css_colors": data.get("brand_colors") if has_site else None,
+            "logo": images / data["logo"] if data.get("logo") else None,
+            "owner_photos": own, "photos": rest}
+
+
 def find_lead(scan_id: str, key: str) -> tuple[dict, dict]:
     data = json.loads((REPORTS / scan_id / "leads.json").read_text())
     for a in data["results"]:
@@ -292,9 +325,18 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     say = lambda m: emit("log", {"msg": m, "key": key})
 
     say(f"Collecting {name}'s details from Google" + (" and their current site" if lead.get("site_status") == "has_site" else ""))
-    data = gather(lead, out / "images", cache)
-    theme = pick(data["cuisine"], data["name"], data["types"], data["brand_colors"])
-    say(f"Designing: {theme['name']} style, {len(data['photos'])} photos, {len(data['reviews'])} reviews")
+    extra = user_links(scan_id, key)
+    say("Following their links: site pages, link-in-bio pages" + (f", and {len(extra)} link(s) you added" if extra else ""))
+    data = gather(lead, out / "images", cache, extra_links=extra)
+    found = {k: len(v) for k, v in data["research"]["found"].items()}
+    if found:
+        say("Found " + ", ".join(f"{n} {k.replace('social:', '')}" for k, n in found.items()) + " link(s)")
+    say("Reading colors from " + ("their current site" if data.get("site_status") == "has_site" else "their logo and photos"))
+    pal = palette.derive(**palette_inputs(scan_id, lead, data, out / "images"))
+    theme = pick(data["cuisine"], data["name"], data["types"], data["brand_colors"], pal, data.get("fonts"))
+    data["palette_from_site"] = theme["palette_from"] == "their current website"
+    say(f"Designing: colors from {theme['palette_from']}" + (f", their font {theme['display']}" if theme.get("font_from") else "")
+        + f", {len(data['photos'])} photos, {len(data['reviews'])} reviews")
     html, ctx = render(data, theme)
     (out / "index.html").write_text(html, encoding="utf-8")
 
@@ -318,9 +360,13 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
         "new": {"score": new.site_score, "screenshots": {k: f"shots/{v}" for k, v in shots.items()},
                 "checks": [c.to_dict() for c in new.checks]},
         "changes": changes, "kept": kept, "todo": todo,
-        "theme": {k: theme[k] for k in ("name", "accent", "ink", "paper", "display")},
+        "theme": {**{k: theme[k] for k in ("name", "accent", "ink", "paper", "display")},
+                  "accent2": theme.get("accent2"), "palette_from": theme["palette_from"], "dark": bool(theme.get("dark")),
+                  "font_from": theme.get("font_from", ""), "swatches": theme.get("swatches") or
+                  [theme["paper"], theme["accent"], theme.get("accent2"), theme["ink"]]},
+        "research": data["research"],
         "facts": {k: data[k] for k in ("cuisine", "city", "address", "phone", "email", "rating", "reviews_count",
-                                       "maps_url", "order_url", "menu_url", "socials", "services")},
+                                       "maps_url", "order_url", "menu_url", "reserve_url", "catering_url", "socials", "services")},
         "photo_credits": [{k: p.get(k) for k in ("file", "source", "credit", "credit_url")} for p in data["photos"]],
     }
     (out / "build.json").write_text(json.dumps(result, indent=1), encoding="utf-8")

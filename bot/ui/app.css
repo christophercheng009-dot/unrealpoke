@@ -306,3 +306,8 @@ textarea:focus{border-color:var(--radar)}
 .chains-list{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:-4px 0 14px;font-size:.84rem;max-height:260px;overflow:auto}
 .chains-list ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .chains-list small{display:block;color:var(--muted);font-size:.76rem}
+
+.found-links{margin:0 0 12px}
+.found-links label{display:block;margin-bottom:6px;font-size:.86rem}
+.found-links label small{display:block;color:var(--muted);font-size:.76rem;font-weight:400}
+.found-links textarea{width:100%;min-height:58px;font:inherit;font-size:.82rem;resize:vertical}
