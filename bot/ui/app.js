@@ -185,7 +185,7 @@ function onEvent(ev) {
     case "found":
       S.scanId = ev.scan_id; S.total = ev.total;
       $("#st-found").textContent = ev.total;
-      $("#scan-count").textContent = ev.chains ? `${ev.chains} chains skipped` : "";
+      $("#scan-count").textContent = ev.chains ? `${ev.chains} chains & franchises skipped` : "";
       (ev.places || []).forEach((p, i) => p.lat != null && setTimeout(() => addPin(p, null), Math.min(i * 18, 1800)));
       break;
     case "result": {
@@ -203,6 +203,10 @@ function onEvent(ev) {
     }
     case "error":
       toast(ev.msg, true); finishLive(false); break;
+    case "progress":
+      $("#st-checked").textContent = ev.done;
+      $("#scan-bar").style.width = `${Math.round(100 * ev.done / ev.total)}%`;
+      break;
     case "done":
       S.scanId = ev.scan_id; break;
     case "end":
@@ -348,7 +352,16 @@ async function openScan(id) {
     <div class="stat"><b>${all.length}</b><span>Checked</span></div>
     <div class="stat hot"><b>${ns}</b><span>No website</span></div>
     <div class="stat warm"><b>${all.filter(a => a.opportunity >= 60).length}</b><span>Strong</span></div>
-    <div class="stat"><b>${(S.meta.chains_skipped || []).length}</b><span>Chains skipped</span></div>`;
+    <button class="stat stat-btn" id="chains-btn" title="See which were skipped and why"><b>${(S.meta.chains_skipped || []).length}</b><span>Franchises skipped</span></button>`;
+  const skipped = S.meta.chains_detail || (S.meta.chains_skipped || []).map(n => ({ name: n, why: "" }));
+  $("#chains-btn").addEventListener("click", () => {
+    const box = $("#chains-list");
+    if (box) return box.remove();
+    if (!skipped.length) return toast("No chains or franchises in this scan");
+    const el = document.createElement("div"); el.id = "chains-list"; el.className = "chains-list";
+    el.innerHTML = `<b>Skipped as chains / franchises</b><ul>${skipped.map(c => `<li>${esc(c.name)}${c.why ? `<small>${esc(c.why)}</small>` : ""}</li>`).join("")}</ul>`;
+    $("#leads-stats").after(el);
+  });
   const base = `/reports/${encodeURIComponent(id)}`;
   $("#exports").innerHTML = `<a href="${base}/leads.csv">CSV</a><a href="${base}/no_website.csv">No-site CSV</a><a href="${base}/report.html" target="_blank">Report</a>` +
     (Object.keys(S.builds).length ? `<a href="${base}/sites/index.html" target="_blank">Built sites</a>` : "");

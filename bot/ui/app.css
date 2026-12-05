@@ -300,3 +300,9 @@ textarea:focus{border-color:var(--radar)}
 .pickbar small{display:block;color:var(--muted);font-size:.76rem}
 .pickbar .lnk{background:none;border:0;color:var(--radar);font-weight:600;font-size:.82rem;cursor:pointer;padding:6px;white-space:nowrap}
 .pickbar .go{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#7c5cff,#5aa9ff);color:#fff;white-space:nowrap}
+
+.stat-btn{font:inherit;color:inherit;text-align:center;cursor:pointer}
+.stat-btn:hover{border-color:var(--radar)}
+.chains-list{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:-4px 0 14px;font-size:.84rem;max-height:260px;overflow:auto}
+.chains-list ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.chains-list small{display:block;color:var(--muted);font-size:.76rem}

@@ -126,7 +126,8 @@ def run_scan(opts: dict, emit: Emit, cancel: threading.Event | None = None) -> t
         raise ValueError("No restaurants found to check")
 
     chains: list = []
-    if not opts.get("include_chains") and location:
+    skip_chains = not opts.get("include_chains")
+    if skip_chains and location:
         rests, chains = split_chains(rests)
         if chains:
             log(f"Skipping {len(chains)} chains/franchises: " + ", ".join(r.name for r, _ in chains[:10])
@@ -168,11 +169,16 @@ def run_scan(opts: dict, emit: Emit, cancel: threading.Event | None = None) -> t
                     if not rd.available and len(renderers) == 1:
                         log(f"Browser checks off: {rd.reason}")
         try:
-            a = audit(r, rd, f"{ix:03d}-{slugify(r.name)}")
+            a = audit(r, rd, f"{ix:03d}-{slugify(r.name)}", skip_franchise=skip_chains)
         except Exception as e:  # never let one weird site kill the whole scan
             a = _finish_no_site(Audit(restaurant=r, site_url=r.website), "down", f"audit failed: {type(e).__name__}")
         with lock:
             done[0] += 1
+            if a.franchise and skip_chains:
+                chains.append((r, a.franchise))
+                log(f"Skipping {r.name}: looks like a franchise ({a.franchise})")
+                emit("progress", {"done": done[0], "total": len(rests)})
+                return None
             emit("result", {"done": done[0], "total": len(rests), "audit": a.to_dict()})
         return a
 
@@ -195,6 +201,9 @@ def run_scan(opts: dict, emit: Emit, cancel: threading.Event | None = None) -> t
     elif only == "has-site":
         audits = [a for a in audits if a.has_site]
     emit("phase", {"phase": "saving", "label": "Saving report"})
+    meta["include_chains"] = not skip_chains
+    meta["chains_skipped"] = [r.name for r, _ in chains]
+    meta["chains_detail"] = [{"name": r.name, "why": why} for r, why in chains]
     meta["finished"] = dt.datetime.now().isoformat(timespec="seconds")
     meta["cancelled"] = cancel.is_set()
     write_outputs(audits, out, meta)

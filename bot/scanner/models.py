@@ -59,6 +59,7 @@ class Audit:
     opportunity: int = 0
     screenshots: dict[str, str] = field(default_factory=dict)
     rendered: bool = False
+    franchise: str = ""   # why it looks like a chain/franchise, found on its own site ('' = independent)
 
     @property
     def has_site(self) -> bool:

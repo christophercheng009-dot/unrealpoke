@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import requests
 
 from scanner import discover as disc
+from scanner.chains import drop_franchises
 from scanner.pipeline import REPORTS, ROOT, Cancelled, load_env, run_scan, save_env
 
 UI = ROOT / "ui"
@@ -167,6 +168,7 @@ def list_scans() -> list[dict]:
             data = json.loads(f.read_text())
         except json.JSONDecodeError:
             continue
+        data = drop_franchises(data)
         m, res = data.get("meta", {}), data.get("results", [])
         out.append({
             "id": d.name, "location": m.get("location", d.name), "lat": m.get("lat"), "lng": m.get("lng"),
@@ -272,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = safe_scan_dir(p.split("/")[3])
                 if not d:
                     return self.send_json({"error": "not found"}, 404)
-                data = json.loads((d / "leads.json").read_text())
+                data = drop_franchises(json.loads((d / "leads.json").read_text()))
                 st = d / "status.json"
                 data["status"] = json.loads(st.read_text()) if st.exists() else {}
                 data["id"] = d.name

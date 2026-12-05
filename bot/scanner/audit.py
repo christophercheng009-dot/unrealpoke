@@ -12,6 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from .discover import digits
+from .chains import page_franchise_reason
 from .models import Audit, CheckResult, Restaurant, PASS, WARN, FAIL, MANUAL
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -716,7 +717,7 @@ def _finish_blocked(a: Audit, status: int) -> Audit:
     return a
 
 
-def audit(r: Restaurant, renderer=None, slug="site") -> Audit:
+def audit(r: Restaurant, renderer=None, slug="site", skip_franchise: bool = False) -> Audit:
     a = Audit(restaurant=r, site_url=r.website)
     # If Google lists only a Facebook page but OSM knows a real site, prefer the real one.
     alt = r.google.get("website") if r.google else ""
@@ -739,6 +740,9 @@ def audit(r: Restaurant, renderer=None, slug="site") -> Audit:
     if blocked:
         return _finish_blocked(a, p.status)
     a.reachable = p.status < 400
+    a.franchise = page_franchise_reason(p.text, p.links, r.address)
+    if a.franchise and skip_franchise:
+        return a  # not a lead: skip the slow browser checks
     if renderer and renderer.available:
         p.render = renderer.measure(p.final_url, slug)
     if p.render:

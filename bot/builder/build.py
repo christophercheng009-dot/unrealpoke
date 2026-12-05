@@ -25,6 +25,7 @@ from scanner.models import Audit, CheckResult, Restaurant, MANUAL
 from scanner.pipeline import REPORTS, load_env, slugify
 from scanner.render import Renderer
 from builder import reports
+from scanner.chains import lead_franchise_reason
 
 from . import changes as ch
 from .collect import gather
@@ -276,6 +277,9 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     load_env(override=True)
     lead, meta = find_lead(scan_id, key)
     name = lead["restaurant"]["name"]
+    why = lead_franchise_reason(lead)
+    if why and not meta.get("include_chains"):
+        raise ValueError(f"{name} looks like a franchise ({why}); franchises won't hire a local web designer")
     slug = site_slug(lead)
     out = REPORTS / scan_id / "sites" / slug
     # Keep downloaded images between rebuilds (no repeat Google charges); refresh everything else.
