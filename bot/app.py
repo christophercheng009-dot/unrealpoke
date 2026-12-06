@@ -601,7 +601,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Pick a date and time"}, 400)
             except FileNotFoundError:
                 return self.send_json({"error": "Draft the email first"}, 404)
-        if p in ("/api/email", "/api/email/save"):
+        if p in ("/api/email", "/api/email/save", "/api/email/find"):
             from mailer import draft as mail
             d = safe_scan_dir(b.get("scan_id", ""))
             slug = b.get("slug", "")
@@ -611,6 +611,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if p == "/api/email":
                     return self.send_json(mail.draft(d.name, slug, use_claude=b.get("claude", True)))
+                if p == "/api/email/find":
+                    return self.send_json(mail.find_address(d.name, slug))
                 to = b.get("to")
                 to = str(to)[:300] if isinstance(to, str) else None
                 return self.send_json(mail.save_edit(d.name, slug, str(b.get("subject", ""))[:300],

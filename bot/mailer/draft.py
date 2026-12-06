@@ -293,6 +293,37 @@ def to_address(b: dict) -> str:
     return (b.get("facts") or {}).get("email", "")
 
 
+def ensure_contact(scan_id: str, slug: str, b: dict | None = None, force: bool = False) -> dict:
+    """Look for their email if we haven't yet (older builds) or when asked again; saves it in build.json."""
+    f = site_dir(scan_id, slug) / "build.json"
+    b = b if b is not None else json.loads(f.read_text())
+    if force or "contact" not in b or (not to_address(b) and not b["contact"].get("checked")):
+        from .contacts import apply_contact
+        apply_contact(b)
+        f.write_text(json.dumps(b, indent=1), encoding="utf-8")
+    return b["contact"]
+
+
+def find_address(scan_id: str, slug: str) -> dict:
+    """The "Find their email" button: search again and fill the To line of the draft if it's empty."""
+    f = site_dir(scan_id, slug) / "build.json"
+    b = json.loads(f.read_text())
+    c = ensure_contact(scan_id, slug, b, force=True)
+    em = site_dir(scan_id, slug) / "email.json"
+    if em.exists():
+        e = json.loads(em.read_text())
+        if not e.get("to") and to_address(b):
+            e["to"] = to_address(b)
+        e.update(to_source=(b["facts"].get("email_source") or c.get("source", "")) if e.get("to") else "",
+                 to_confidence=b["facts"].get("email_confidence", "") if e.get("to") else "", contact_note=c.get("note", ""))
+        em.write_text(json.dumps(e, indent=1), encoding="utf-8")
+        c = {**c, "to": e["to"]}
+    from team.activity import log as feed
+    feed("writer", f"Found {b['name']}'s email: {c['email']} ({c['source']})" if c.get("email")
+         else f"No email found for {b['name']}: {c.get('note', '')}", "done", scan_id=scan_id, slug=slug)
+    return c
+
+
 def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
     d = site_dir(scan_id, slug)
     b = json.loads((d / "build.json").read_text())
@@ -317,7 +348,11 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
         out = template_email(b, prof)
     missing = [label for k, label in (("name", "your name"), ("address", "your mailing address"),
                                       ("calendar", "a booking link (Google Calendar booking page or Calendly)")) if not prof.get(k)]
-    rec = {"to": to_address(b), "subject": out["subject"], "body": out["body"], "how": out["how"], "preview": preview_link(b, prof),
+    contact = ensure_contact(scan_id, slug, b)
+    fx = b.get("facts") or {}
+    rec = {"to": to_address(b), "to_source": fx.get("email_source", "their website" if fx.get("email") else ""),
+           "to_confidence": fx.get("email_confidence", ""), "contact_note": contact.get("note", ""),
+           "subject": out["subject"], "body": out["body"], "how": out["how"], "preview": preview_link(b, prof),
            "tailoring": out.get("tailoring", []), "note": note, "missing_profile": missing,
            "drafted": dt.datetime.now().isoformat(timespec="seconds"), "status": "draft",
            "first_draft": {"subject": out["subject"], "body": out["body"]}}

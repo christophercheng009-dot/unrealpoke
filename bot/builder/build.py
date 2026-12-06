@@ -452,6 +452,10 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
                                        "maps_url", "order_url", "menu_url", "reserve_url", "catering_url", "socials", "services")},
         "photo_credits": [{k: p.get(k) for k in ("file", "source", "credit", "credit_url")} for p in data["photos"]],
     }
+    say("Looking for the owner's email for outreach")
+    from mailer.contacts import apply_contact
+    c = apply_contact(result)
+    say(f"Email: {c['email']} (from {c['source']})" if c.get("email") else c.get("note") or "No email found")
     (out / "build.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     say(f"Done: new site scores {new.site_score}/100 (was {lead.get('site_score', 0)})")
     try:

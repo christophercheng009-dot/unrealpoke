@@ -539,13 +539,23 @@ function builtCard(i, n) {
       : `<button class="btn sm main" data-draft="${n}">✎ Draft the email</button>`}</div>
   </article>`;
 }
+function contactLine(i) {
+  const e = i.email || {}, c = i.contact || {};
+  if (e.to) return `✓ ${esc(e.to)}${e.to_source ? ` · from ${esc(e.to_source)}` : ""}${e.to_confidence === "check" ? " · <b>double-check it</b>" : ""}`
+    + (c.others?.length ? ` · also found ${c.others.map(esc).join(", ")}` : "");
+  return esc(e.contact_note || "No email address yet: press Find their email.")
+    + (c.contact_form ? ` <a href="${esc(c.contact_form)}" target="_blank" rel="noopener">Contact form ↗</a>` : "")
+    + (c.instagram ? ` <a href="${esc(c.instagram)}" target="_blank" rel="noopener">Instagram ↗</a>` : "");
+}
 function draftCard(i, n) {
   const e = i.email;
   return `<article class="lead-card" data-n="${n}">
     <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · drafted ${when(e.edited || i.built)}</small></div>${scores(i)}</header>
     ${siteLinks(i)}
     ${e.preview ? "" : i.preview_link ? "" : `<p class="muted tiny">No public preview link in this email (previews aren't set up).</p>`}
-    <label>To<input class="f-to" value="${esc(e.to || "")}" placeholder="their email address"></label>
+    <label>To<span class="to-row"><input class="f-to" value="${esc(e.to || "")}" placeholder="their email address">
+      <button class="btn sm" data-find="${n}" title="Search their site, link-in-bio pages and the web again">${e.to ? "Search again" : "🔎 Find their email"}</button></span></label>
+    <p class="contact-note${e.to ? "" : " warn"}">${contactLine(i)}</p>
     <label>Subject<input class="f-su" value="${esc(e.subject || "")}"></label>
     <label>Email<textarea class="f-body" rows="12">${esc(e.body || "")}</textarea></label>
     <div class="links">
@@ -608,6 +618,20 @@ $("#stage").addEventListener("click", async e => {
     saveDraft(n).catch(() => {});
     f.el.querySelector(".sent-q").hidden = false;
     return toast("Opened in Gmail: press Send there. Nothing is sent from here.");
+  }
+  if (t.dataset.find !== undefined) {
+    const n = +t.dataset.find, i = items[n], el = $(`#stage-list [data-n="${n}"]`);
+    t.disabled = true; t.textContent = "Searching…";
+    try {
+      const c = await api("/api/email/find", { scan_id: i.scan_id, slug: i.slug });
+      const inp = el.querySelector(".f-to");
+      if (!inp.value && (c.to || c.email)) inp.value = c.to || c.email;
+      i.contact = c; i.email.to = inp.value; i.email.to_source = c.email ? c.source : ""; i.email.to_confidence = c.confidence; i.email.contact_note = c.note;
+      el.querySelector(".contact-note").innerHTML = contactLine(i);
+      el.querySelector(".contact-note").classList.toggle("warn", !inp.value);
+      toast(c.email ? `Found ${c.email}` : `No email found for ${i.name}`, !c.email);
+    } catch (err) { toast(err.message, true); }
+    t.disabled = false; t.textContent = "Search again"; return;
   }
   if (t.dataset.save !== undefined) {
     try { await saveDraft(+t.dataset.save); toast("Saved"); } catch (err) { toast(err.message, true); } return;

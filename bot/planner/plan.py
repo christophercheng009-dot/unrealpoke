@@ -85,7 +85,8 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
             counts["drafted" if s == "draft" else s] = counts.get("drafted" if s == "draft" else s, 0) + 1
             if s == "draft":
                 tasks.append({**base, "kind": "send", "rank": 80, "title": f"Send the email to {r['name']}",
-                              "why": "Drafted and waiting for you" + ("" if e.get("to") else " (find their email or contact form)"),
+                              "why": "Drafted and waiting for you" + ("" if e.get("to") else
+                                     f" · {e.get('contact_note') or ((b.get('contact') or {}).get('note')) or 'no email address yet'}"),
                               "email": {k: e.get(k, "") for k in ("to", "subject", "body")}})
             elif s == "sent" and e.get("bounced"):
                 tasks.append({**base, "kind": "bounce", "rank": 88, "title": f"Your email to {r['name']} bounced",
@@ -195,11 +196,13 @@ def stage_items(stage: str, limit: int = 60) -> dict:
                                       for c in checks if c.get("status") in ("fail", "warn")][:12],
                     "checks_manual": sum(c.get("status") == "manual" for c in checks),
                     "checks_total": len(checks),
+                    "contact": b.get("contact") or {},
                 })
                 e = b.get("email")
                 if e:
                     item["email"] = {x: e.get(x) for x in ("to", "subject", "body", "status", "edited", "preview", "bounced",
-                                                            "meeting", "do_not_contact")}
+                                                            "meeting", "do_not_contact", "to_source", "to_confidence")}
+                    item["email"]["contact_note"] = e.get("contact_note") or (b.get("contact") or {}).get("note", "")
                     item["email"]["replies"] = [{x: y.get(x, "") for x in ("at", "summary", "kind", "text", "handled")}
                                                 for y in e.get("replies") or []]
             items.append(item)

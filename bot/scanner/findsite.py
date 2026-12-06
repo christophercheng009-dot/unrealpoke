@@ -126,7 +126,8 @@ def brave_search(query: str, key: str) -> list[dict]:
                          headers={"X-Subscription-Token": key, "Accept": "application/json"}, timeout=15)
         if r.status_code != 200:
             return []
-        return [{"url": x.get("url", ""), "title": x.get("title", "")} for x in (r.json().get("web") or {}).get("results", [])]
+        return [{"url": x.get("url", ""), "title": x.get("title", ""), "description": x.get("description", ""),
+                 "extra_snippets": x.get("extra_snippets") or []} for x in (r.json().get("web") or {}).get("results", [])]
     except (requests.RequestException, ValueError):
         return []
 

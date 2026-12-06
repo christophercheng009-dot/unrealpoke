@@ -802,11 +802,13 @@ function emailBox(b) {
     <p class="tiny">Written for this restaurant from its reviews, story, style and the changes above, then opened in a Gmail window with their address filled in. Nothing is sent until you press Send in Gmail.</p>`;
   const warn = [e.note && `<div class="note warn">${esc(e.note)}</div>`,
     e.missing_profile?.length && `<div class="note warn">Add ${esc(e.missing_profile.join(", "))} in <a href="#" data-goto="settings">Settings</a>, then redraft.</div>`,
-    !e.to && `<div class="note">No email address found for them. Use their contact form, Instagram DMs or call, or paste the address once you have it.</div>`].filter(Boolean).join("");
+    !e.to && `<div class="note warn">${esc(e.contact_note || "No email address found for them yet.")} Press <b>Find their email</b> to search again, or paste the address once you have it.</div>`,
+    e.to && e.to_confidence === "check" && `<div class="note warn">${esc(e.to)} came from ${esc(e.to_source || "a web search")} and isn't clearly theirs: double-check it before sending.</div>`].filter(Boolean).join("");
   return `<h3 style="margin-top:22px">Outreach email <span class="tag ${e.how === "Claude" ? "ok" : "gray"}">${e.how === "Claude" ? "written by Claude" : "template"}</span></h3>
     ${warn}
     <div class="email">
       <label>To <input id="em-to" value="${esc(e.to || "")}" placeholder="their email"></label>
+      <p class="tiny">${e.to && e.to_source ? `Address from ${esc(e.to_source)} · ` : ""}<a href="#" id="em-find">${e.to ? "Search for their email again" : "🔎 Find their email"}</a></p>
       <label>Subject <input id="em-subject" value="${esc(e.subject)}"></label>
       <textarea id="em-body" rows="16">${esc(e.body)}</textarea>
       ${e.tailoring?.length ? `<p class="tiny">Tailored with: ${e.tailoring.map(esc).join(" · ")}</p>` : ""}
@@ -851,6 +853,14 @@ function wireEmail(k) {
   $("#em-sent")?.addEventListener("click", async () => { await save("sent", true); S.gmailOpened = null; toast("Marked as sent. The Planner will remind you to follow up in 5 days"); refreshEmail(k); });
   $("#em-redraft")?.addEventListener("click", () => { if (confirm("Replace this draft with a new one? Your edits will be lost.")) draft(false); });
   $("#em-save")?.addEventListener("click", () => save());
+  $("#em-find")?.addEventListener("click", async ev => {
+    ev.preventDefault(); ev.target.textContent = "Searching their site, link pages and the web…";
+    try {
+      const c = await api("/api/email/find", { scan_id: S.scanId, slug: b.slug });
+      toast(c.email ? `Found ${c.email} (${c.source})` : `No email found: ${c.note}`, !c.email);
+      const d = await api(`/api/builds/${encodeURIComponent(S.scanId)}`); S.builds = d.builds; refreshEmail(k);
+    } catch (err) { toast(err.message, true); ev.target.textContent = "🔎 Find their email"; }
+  });
   $("#em-meet")?.addEventListener("click", async () => {
     await bookMeeting({ scan_id: S.scanId, slug: b.slug, key: k, name: b.name });
     const d = await api(`/api/builds/${encodeURIComponent(S.scanId)}`); S.builds = d.builds; refreshEmail(k);

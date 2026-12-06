@@ -43,6 +43,16 @@ site and links it in the email. Unguessable paths, noindex everywhere, robots.tx
 images are uploaded (never build.json, email.json or report.html). Rebuilt sites republish; "not interested" or
 unsubscribe takes the preview down. Registry: `reports/previews.json`.
 
+## Finding their email (`mailer/contacts.py`)
+
+Standard on every build and every draft (and the "Find their email" button in the Emails drafted panel and the
+scanner app): look for the owner's or restaurant's email in what the build found, their own site (home, contact,
+about pages), link-in-bio and ordering pages, then a Brave search (snippets, plus top results that show their name
+and phone or address). Platform, template and no-reply addresses are dropped; an address at their own domain or
+next to "owner"/"chef" ranks first. Unclear matches are flagged "double-check". **When no email turns up, say so and
+note how to reach them instead** (phone number, contact form, Instagram DM) in the draft, the Plan task and the
+site's to-do list. Never open Instagram, Facebook, Yelp or Tock to look.
+
 ## Gmail and Google Calendar (`mailer/google.py`, `mailer/inbox.py`)
 
 The owner signs in once (Settings → Google account) with their own Google Cloud OAuth client (Desktop app). Tokens
