@@ -22,7 +22,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from builder.research import LINK_IN_BIO, NO_FETCH, UA
-from scanner.findsite import brave_search, core_name, matches
+from scanner.findsite import brave_search, core_name, directory_text, is_directory, matches
 
 EMAIL_RX = re.compile(r"(?<![\w.+-])[A-Za-z0-9][\w.+-]{0,63}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}(?![\w-])")
 OBFUSCATED_RX = re.compile(r"([A-Za-z0-9][\w.+-]{0,63})\s*[\[(]\s*at\s*[\])]\s*([A-Za-z0-9-]+(?:\s*[\[(]\s*dot\s*[\])]\s*[A-Za-z0-9-]+)+)", re.I)
@@ -66,6 +66,8 @@ def _page(s: requests.Session, url: str) -> tuple[str, str, BeautifulSoup | None
         r = s.get(url, timeout=8, allow_redirects=True)
     except requests.RequestException:
         return "", "", None
+    if r.status_code in (401, 403, 429, 503):
+        return "BLOCKED", "", None   # a bot wall: don't try to get around it (CLAUDE.md), the owner checks by hand
     if r.status_code >= 400 or "text/html" not in r.headers.get("Content-Type", ""):
         return "", "", None
     soup = BeautifulSoup(r.text[:800_000], "lxml")
@@ -118,6 +120,7 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
     own_host = _host(own) if own else ""
     found: dict[str, dict] = {}
     checked: list[str] = []
+    by_hand: list[str] = []
     form = ""
 
     def add(email: str, source: str, confidence: str, owner_hint: bool = False):
@@ -138,12 +141,14 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
     def scan_page(url: str, label: str, must_match: bool):
         nonlocal form
         final, text, soup = _page(s, url)
-        if not text:
+        if final == "BLOCKED" and label.startswith("their website"):
+            by_hand.append(_host(url))
+        if not text or (not label.startswith("their website") and directory_text(text)):
             return
         why = matches(text, name, phone, address, _host(final or url))
         if must_match and not why:
             return
-        if soup is not None and not form and soup.find("form") and soup.find(["textarea"]) and \
+        if label.startswith("their website") and soup is not None and not form and soup.find("form") and soup.find(["textarea"]) and \
                 re.search(r"contact|message|inquir|get in touch", text, re.I):
             form = final or url
         low = text.lower()
@@ -192,11 +197,13 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
                 h = _host(u)
                 # their own site that the scan missed (e.g. mizuritea.com): read its contact pages too
                 if not own and _fetchable(u) and h not in seen_sites and words and any(w in h.replace("-", "") for w in words) \
-                        and not any(d in h for d in JUNK_DOMAINS):
+                        and not any(d in h for d in JUNK_DOMAINS) and not is_directory(u):
                     seen_sites.add(h)
                     base = f"https://{urlparse(u).netloc}/"
                     final, text, _ = _page(s, base)
-                    if text and matches(text, name, phone, address, h):
+                    if final == "BLOCKED":
+                        by_hand.append(h)
+                    elif text and not directory_text(text) and matches(text, name, phone, address, h):
                         checked.append(f"their site ({h})")
                         for pth in ("",) + CONTACT_PATHS[:4]:
                             scan_page(urljoin(base, pth), f"their website ({h}{'/' + pth if pth else ''})", False)
@@ -219,13 +226,15 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
             f"Found {top['email']} on {top['source']}, but it isn't clearly theirs: double-check before sending."
     else:
         ways = [f"call {phone}" if phone else "", f"use their contact form ({form})" if form else "",
-                "DM them on Instagram" if insta else ""]
+                "DM them on Instagram" if insta else ""] + \
+               [f"check {h} by hand (it may be theirs; it blocks automated visits)" for h in dict.fromkeys(by_hand)]
         ways = [w for w in ways if w]
         note = "No email found" + (f" (checked {', '.join(checked[:4])})" if checked else "") + \
                (". Only a phone number: " if phone and len(ways) == 1 else ". Instead: ") + (", or ".join(ways) or "ask in person") + "."
     return {"email": top["email"] if top else "", "source": top["source"] if top else "",
             "confidence": top["confidence"] if top else "", "others": [x["email"] for x in best[1:4]],
-            "phone": phone, "contact_form": form, "instagram": insta, "note": note, "checked": checked}
+            "phone": phone, "contact_form": form, "instagram": insta, "note": note, "checked": checked,
+            "check_by_hand": list(dict.fromkeys(by_hand))}
 
 
 NO_EMAIL_TODO = "Contact email: none found"
