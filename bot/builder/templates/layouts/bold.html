@@ -144,7 +144,7 @@
 {% block body %}
 <nav aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#top">{% if d.logo %}<img src="images/{{ d.logo }}" alt="{{ d.name }} logo">{% endif %}<span>{{ d.name }}</span></a>
+    <a class="brand" href="#top">{% if d.logo %}<img src="images/{{ d.logo }}" alt="{{ d.name }} logo">{% else %}<span class="logo-mark" role="img" aria-label="{{ d.name }} logo">{{ d.mark }}</span>{% endif %}<span>{{ d.name }}</span></a>
     <div class="nav-links" id="nav-links">
       <a href="#about">About</a>
       <a href="#menu">Menu</a>

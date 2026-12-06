@@ -54,6 +54,12 @@ LAYOUT_INFO = {
 }
 
 
+def monogram(name: str) -> str:
+    """The letter for the badge and tab icon: first letter of the first Latin word ('炭火焼鳥 Kidori' -> 'K'), else the first character."""
+    m = re.search(r"[A-Za-z0-9]", name)
+    return (m.group(0) if m else name[:1]).upper()
+
+
 def choose_layout(data: dict, override: str = "") -> tuple[str, str]:
     """(layout, why). The look follows what kind of place it is; you can override it per lead in the app."""
     if override in LAYOUTS:
@@ -270,11 +276,12 @@ def context(data: dict, theme: dict) -> dict:
         desc += f" Rated {data['rating']}★ by {data['reviews_count']} Google reviewers."
     if by_day:
         desc += " Hours, menu, directions" + (" and online ordering." if data.get("order_url") else " and phone.")
+    data["mark"] = monogram(name)
     return {
         "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3], "takeaway": takeaway,
         "photos": photos, "ways": ways, "v": sum(map(ord, name)) % 7,
         "title_main": title_main, "title_accent": title_accent, "hero_line": hero_line,
-        "meta_desc": desc[:300], "initial": name[:1].upper(),
+        "meta_desc": desc[:300], "initial": monogram(name),
         "about_title": "Our story" if data["about"] else f"Welcome to {name}" if len(name) < 26 else "Welcome",
         "about_lead": about_lead, "about_paras": about_paras, "about_pics": about_pics,
         "why": why[:3], "why_title": f"Why {city_short} loves us" if len(city_short) < 18 else "Why guests love us",

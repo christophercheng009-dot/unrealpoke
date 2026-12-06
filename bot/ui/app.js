@@ -557,7 +557,29 @@ async function loadPlan() {
       <div class="tbtns"><button class="btn-mini main" data-task="${i}">${TASK_BTN[t.kind] || "Open"}</button></div></div>`).join("")
     : `<p class="tiny">Nothing to do. Run a scan to find new leads.</p>`;
   $$("#tasks [data-task]").forEach(btn => btn.addEventListener("click", () => doTask(P.tasks[+btn.dataset.task])));
+  const drafts = P.tasks.filter(t => t.kind === "draft");
+  const da = $("#draft-all");
+  if (!S.draftingAll) { da.hidden = !drafts.length; da.disabled = false; da.textContent = `Draft all emails (${drafts.length})`; }
+  da.onclick = () => draftAll(drafts);
   $$("#meetings [data-out]").forEach(btn => btn.addEventListener("click", () => recordOutcome(upcoming[+btn.dataset.out])));
+}
+// Planner: draft an email for every built site that has none. Drafts only; you still review and send each one.
+async function draftAll(list) {
+  if (!list.length || S.draftingAll) return;
+  const da = $("#draft-all"), note = $("#draft-all-note");
+  S.draftingAll = true; da.disabled = true;
+  let ok = 0; const failed = [];
+  for (const [i, t] of list.entries()) {
+    da.textContent = `Drafting ${i + 1} of ${list.length}…`;
+    try { await api("/api/email", { scan_id: t.scan_id, slug: t.slug }); ok++; }
+    catch (err) { failed.push(`${t.name}: ${err.message}`); }
+  }
+  S.draftingAll = false;
+  note.hidden = false;
+  note.textContent = `${ok} email${ok === 1 ? "" : "s"} drafted. Nothing was sent: open each one to review it and send it yourself.`
+    + (failed.length ? ` Couldn't draft: ${failed.join("; ")}` : "");
+  toast(`${ok} email${ok === 1 ? "" : "s"} drafted`, !!failed.length && !ok);
+  loadPlan();
 }
 async function openLead(t) {
   if (S.scanId !== t.scan_id) await openScan(t.scan_id);

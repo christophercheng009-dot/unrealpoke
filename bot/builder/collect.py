@@ -20,7 +20,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from builder.research import best, dig, platform
+from builder.research import best, dig, platform, search_menu
 
 from scanner.audit import (MAP_DOMAINS, ORDER_DOMAINS, RESERVE_DOMAINS, UA, classify_url, looks_blocked,
                            normalize_url)
@@ -300,6 +300,22 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None, extra_links:
             net = kind.split(":")[1]
             if net in ("instagram", "facebook", "tiktok", "yelp", "x", "youtube", "rednote"):
                 socials.setdefault(net, fnd[kind][0]["url"])
+    menu_url = current.get("menu_url", "") or best(fnd, "menu")
+    menu_label = next((m.get("label", "") for m in fnd.get("menu", []) if m["url"] == menu_url), "")
+    if not menu_url and os.environ.get("BRAVE_SEARCH_API_KEY"):
+        hit = search_menu(r["name"], city_of(details, details.get("formattedAddress") or r.get("address", "")),
+                          os.environ["BRAVE_SEARCH_API_KEY"])
+        if hit:
+            menu_url, menu_label = hit["url"], hit["label"]
+            fnd.setdefault("menu", []).append({"url": hit["url"], "from": "web search", "label": hit["label"]})
+        research["log"].append({"source": "Web search for a menu", "result": f"found {hit['url']}" if hit else "nothing found"})
+    # Their logo: their site first, then their ordering page or link-in-bio page (it's their own brand image).
+    logo = current.get("logo", "")
+    for cand in ([] if logo else research.get("logos", [])):
+        logo = _download(_session(), cand["url"], assets, "logo", min_bytes=1500)
+        if logo:
+            research["log"].append({"source": f"Logo ({cand['from']})", "result": f"found {cand['url']}"})
+            break
     reserve_url = current.get("reserve_url", "") or best(fnd, "reserve")
     order_url = order_url or best(fnd, "order")
     mailto = best(fnd, "email")
@@ -337,12 +353,13 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None, extra_links:
         "price_level": details.get("priceLevel", ""),
         "services": services, "reviews": reviews[:3], "photos": photos,
         "about": current.get("about", ""), "description": current.get("description", ""),
-        "menu_url": current.get("menu_url", "") or best(fnd, "menu"), "menu_is_pdf": current.get("menu_is_pdf", False),
+        "menu_url": menu_url, "menu_label": menu_label,
+        "menu_is_pdf": current.get("menu_is_pdf", False) or menu_url.lower().split("?")[0].endswith(".pdf"),
         "order_url": order_url, "reserve_url": reserve_url, "reserve_platform": platform(reserve_url) if reserve_url else "",
         "catering_url": current.get("catering_url", "") or best(fnd, "catering"),
         "email": current.get("email", "") or osm.get("email", "") or (mailto[7:].split("?")[0] if mailto else ""),
         "research": research, "reservable": bool(details.get("reservable")),
-        "socials": socials, "logo": current.get("logo", ""), "brand_colors": current.get("colors", []),
+        "socials": socials, "logo": logo, "brand_colors": current.get("colors", []),
         "fonts": current.get("fonts", []),
         "old_site": site_url if status == "has_site" else "", "site_status": status,
         "from_current_site": bool(current),
@@ -350,6 +367,11 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None, extra_links:
     todo = []
     if not data["menu_url"]:
         todo.append("Menu: get their menu (items + prices) to add a real menu section")
+    elif "third party" in menu_label:
+        todo.append(f"Menu: the only menu found is on {menu_label.split(' on ', 1)[-1].replace(' (third party)', '')}; "
+                    "confirm with the owner it's current, or get their own")
+    if not data["logo"]:
+        todo.append("Logo: none found; the site uses a monogram badge in their colors. Swap in their logo if they have one")
     if not any(p["source"] == "their site" for p in photos):
         todo.append("Photos: preview uses Google Maps photos with credit; swap in the owner's own photos before launch")
     if not data["about"]:

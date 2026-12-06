@@ -332,6 +332,8 @@ textarea:focus{border-color:var(--radar)}
 .stage small{color:var(--muted);font-size:.72rem}
 .stage.zero{opacity:.5}
 .plan-h{margin:20px 0 8px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.plan-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.plan-row .btn-mini{letter-spacing:normal;text-transform:none}
 .task{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
 .task .ti{font-size:1.1rem}
 .task .tb b{display:block;font-size:.92rem}

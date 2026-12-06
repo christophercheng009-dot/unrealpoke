@@ -14,7 +14,7 @@ A local app (run `Restaurant Scout.command`, served by `app.py` on localhost) wi
 4. **Planner** (`planner/`): the Plan tab. Today's to-dos across all scans (meetings to prep, replies, follow-ups due
    after 5 days, emails to send or draft, best leads to build), the pipeline counts, and meetings with a calendar
    invite (.ics) carrying the Zoom link and prep notes. Restaurants book through the booking link in the email;
-   times agreed by reply are logged here.
+   times agreed by reply are logged here. "Draft all emails" drafts one for every built site without one (drafts only).
 
 ## Scout City (`team/`, `/city`)
 
@@ -60,6 +60,12 @@ and Your HQ (today's plan and The Scout City Daily).
   The owner can override it per lead.
 - **Dig for links**: Google listing, their site's subpages, link-in-bio pages, and links the owner pastes
   (e.g. Yelp → Instagram → a Tock booking link). "Book a Table" comes first for places that take bookings and not takeaway.
+- **Find the menu before asking the owner** (`builder/research.py`): their site's links, footer, embedded menu
+  widgets and PDFs ("Dinner", "Drinks"), pages full of prices, common paths like /menu, their ordering page (Square,
+  Toast, MealKeyway...: it lists the menu), then a Brave search. A third-party menu site (allmenus, menupages) is
+  only a fallback and is flagged for the owner to confirm.
+- **Branding**: use their logo (their site, else their ordering or link-in-bio page). With none, the header shows a
+  monogram badge in their accent color that matches the tab icon, and the to-do list asks for the real logo.
 - Keep text readable: contrast-checked colors (`builder/palette.py`).
 
 ### Never
