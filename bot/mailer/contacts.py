@@ -232,7 +232,10 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
                 "DM them on Instagram" if insta else ""] + \
                [f"check {h} by hand (it may be theirs; it blocks automated visits)" for h in dict.fromkeys(by_hand)]
         ways = [w for w in ways if w]
-        note = "No email found" + (f" (checked {', '.join(checked[:4])})" if checked else "") + \
+        where = (["their site"] if any(c.startswith("their site") for c in checked) else []) + \
+                (["their link pages"] if any(not c.startswith(("their site", "web search")) for c in checked) else []) + \
+                (["the web, Instagram and Yelp search results"] if any(c.startswith("web search") for c in checked) else [])
+        note = "No email found" + (f" (searched {', '.join(where)})" if where else "") + \
                (". Only a phone number: " if phone and len(ways) == 1 else ". Instead: ") + (", or ".join(ways) or "ask in person") + "."
     if top:
         marker = "Email to double-check" if top["confidence"] == "check" else ""
