@@ -188,7 +188,7 @@ def list_scans() -> list[dict]:
             "radius_m": m.get("radius_m"), "when": m.get("finished") or m.get("started")
             or time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(f.stat().st_mtime)),
             "count": len(res),
-            "no_site": sum(1 for a in res if a.get("site_status") in ("no_site", "social_only", "ordering_only", "down", "parked")),
+            "no_site": sum(1 for a in res if a.get("site_status") in ("no_site", "social_only", "ordering_only", "directory_site", "down", "parked")),
             "strong": sum(1 for a in res if a.get("opportunity", 0) >= 60),
             "cancelled": m.get("cancelled", False),
         })

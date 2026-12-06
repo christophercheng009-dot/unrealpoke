@@ -31,7 +31,7 @@ SOCIAL = {"instagram": "instagram.com", "facebook": "facebook.com", "tiktok": "t
 # Hosts that mean "this isn't really their own website".
 SOCIAL_HOSTS = ["facebook.com", "fb.com", "instagram.com", "linktr.ee", "linkin.bio", "beacons.ai", "tiktok.com",
                 "yelp.com", "google.com", "g.page", "business.site", "twitter.com", "x.com"]
-ORDERING_HOSTS = ["hey-restaurants.com", "restaurantguru.com", "zmenu.com", "menuism.com", "menuwithprice.com", "wheree.com", "top-rated.online", "doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
+ORDERING_HOSTS = ["doordash.com", "ubereats.com", "grubhub.com", "toasttab.com", "order.online", "chownow.com",
                   "seamless.com", "postmates.com", "slicelife.com", "menufy.com", "beyondmenu.com", "clover.com",
                   "square.site", "hotplate.com", "ezcater.com", "opentable.com", "resy.com", "exploretock.com",
                   "skytab.com", "mealkeyway.com", "cloveronline.com", "kwickmenu.com", "poi.place", "sevenrooms.com",
@@ -121,8 +121,8 @@ def classify_url(url: str) -> tuple[str, str]:
     for bad in ORDERING_HOSTS:
         if host == bad or host.endswith("." + bad):
             return "ordering_only", bad
-    if _is_directory(host):   # auto-made directory page, e.g. name.restaurants-us.com
-        return "ordering_only", host.split(".", 1)[1]
+    if _is_directory(host):   # a directory page about them, e.g. name.restaurants-us.com
+        return "directory_site", host if host.count(".") < 2 else host.split(".", 1)[1]
     return "has_site", host
 
 
@@ -395,8 +395,12 @@ def run_checks(p: Page, r: Restaurant) -> list[CheckResult]:
     # 8 ---------------------------------------------------------------
     mk = _mk(8, "Own domain name", "Must-haves", 3)
     free = next((d for d in FREE_SUBDOMAINS if p.host.endswith(d)), None)
-    C.append(mk(FAIL if free else PASS, f"Domain: {p.host}",
-                f"Uses a free {free} address instead of their own domain"))
+    if _is_directory(p.host):
+        C.append(mk(FAIL, f"Domain: {p.host} belongs to a directory site, not to them",
+                    f"Their page lives on {p.host}, a directory site's address they don't own or control"))
+    else:
+        C.append(mk(FAIL if free else PASS, f"Domain: {p.host}",
+                    f"Uses a free {free} address instead of their own domain"))
 
     # 9 ---------------------------------------------------------------
     mk = _mk(9, "Great food photos", "Makes it good", 2)
@@ -665,7 +669,11 @@ def score(a: Audit) -> None:
     busy = min(reviews, 1000) / 1000 * 12 + (6 if rating >= 4.3 else 3 if rating >= 4.0 else 0)
     listing = sum(2 for c in a.listing_checks if c.status != PASS)
     unsure = 15 if a.no_site_confidence == "verify" else 0  # might just be a network blip
-    a.opportunity = max(0, min(100, round((100 - a.site_score) * 0.8 + busy + listing - unsure)))
+    if a.site_status == "directory_site" or (a.site_url and classify_url(a.site_url)[0] == "directory_site"):
+        # Graded, but it isn't theirs: as good a lead as having no site, a bit less if the page is decent.
+        a.opportunity = max(0, min(100, round(80 - a.site_score * 0.15 + busy + listing)))
+    else:
+        a.opportunity = max(0, min(100, round((100 - a.site_score) * 0.8 + busy + listing - unsure)))
 
 
 def no_site_pitch(a: Audit) -> list[str]:
@@ -682,7 +690,7 @@ def no_site_pitch(a: Audit) -> list[str]:
     elif st == "social_only":
         out.append(f"Their only 'website' is a {host} page: many people can't browse it without logging in, "
                    "it looks unofficial, and they don't own it")
-    elif st == "ordering_only" and _is_directory(host):
+    elif st == "directory_site":
         out.append(f"The only 'website' search shows for them is a {host} page: a directory site that writes pages "
                    "about restaurants. They don't run it, can't fix what it says, and it has no menu, story or "
                    "ordering of their own")
@@ -739,7 +747,7 @@ def audit(r: Restaurant, renderer=None, slug="site", skip_franchise: bool = Fals
     if classify_url(r.website)[0] != "has_site" and alt and classify_url(alt)[0] == "has_site":
         r.website = alt
     status, host = classify_url(r.website)
-    if status != "has_site":
+    if status not in ("has_site", "directory_site"):
         return _finish_no_site(a, status, "No website listed anywhere" if status == "no_site"
                                else f"'Website' is just a {host} page")
     try:
@@ -755,7 +763,11 @@ def audit(r: Restaurant, renderer=None, slug="site", skip_franchise: bool = Fals
     if blocked:
         return _finish_blocked(a, p.status)
     a.reachable = p.status < 400
-    a.franchise = page_franchise_reason(p.text, p.links, r.address)
+    if status == "directory_site":
+        if blocked:   # can't read it: treat it like any other page they don't own
+            return _finish_no_site(a, "directory_site", f"'Website' is just a {host} page")
+    else:
+        a.franchise = page_franchise_reason(p.text, p.links, r.address)
     if a.franchise and skip_franchise:
         return a  # not a lead: skip the slow browser checks
     if renderer and renderer.available:
@@ -774,4 +786,10 @@ def audit(r: Restaurant, renderer=None, slug="site", skip_franchise: bool = Fals
     if any(c.num == 18 and c.status == FAIL and "parked" in c.detail for c in a.checks):
         return _finish_no_site(a, "parked", "domain is parked / expired")
     score(a)
+    if status == "directory_site":
+        # Graded like a real site so you can see how weak it is, but it isn't theirs.
+        a.site_status = "directory_site"
+        a.error = f"'Website' is a {host} directory page"
+        a.no_site_confidence = "high" if r.google else "check"
+        a.pitch = no_site_pitch(a)
     return a

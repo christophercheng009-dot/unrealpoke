@@ -22,6 +22,7 @@ KINDS = {
     "no_site": ("No website", "new", "No website at all: customers only find their Google listing"),
     "social_only": ("Social page only", "new", "Only a social media page, no real website"),
     "ordering_only": ("Ordering page only", "new", "Only a delivery/ordering platform page, no real website"),
+    "directory_site": ("Directory page only", "new", "Only a directory site's page about them (they don't run it)"),
     "down": ("Site down", "new", "Their website was down or broken when scanned"),
     "parked": ("Parked domain", "new", "Their web address shows a parked/for-sale page"),
 }
@@ -64,7 +65,7 @@ def write_site_report(b: dict) -> Path:
         lead_checks = {}
     rows = []
     for c in b["new"].get("checks", []):
-        old = lead_checks.get(c["num"]) if b["old"].get("status") == "has_site" else None
+        old = lead_checks.get(c["num"]) if b["old"].get("status") in ("has_site", "directory_site") else None
         note = (c.get("detail") or "") if c["status"] in ("pass", "manual") else (c.get("missing") or c.get("detail") or "")
         rows.append({"num": c["num"], "title": c["title"], "old": old, "new": c["status"], "note": note})
     k = kind(b["old"].get("status"))
@@ -78,7 +79,7 @@ def write_site_report(b: dict) -> Path:
 
 def _row(b: dict, prefix: str) -> dict:
     k = kind(b["old"].get("status"))
-    has = b["old"].get("status") == "has_site"
+    has = b["old"].get("status") in ("has_site", "directory_site")
     shots = b["new"].get("screenshots") or {}
     base = f"{prefix}{b['slug']}/"
     f = b.get("facts") or {}

@@ -59,7 +59,7 @@ def compute(lead: dict, data: dict, new_checks: list[dict], primary_label: str) 
     ctx = {"primary": primary_label}
     new_ok = {c["num"] for c in new_checks if c["status"] == "pass"} | {7, 8, 18}  # 7/8/18 happen at launch
     out = []
-    if lead.get("site_status") == "has_site":
+    if lead.get("site_status") in ("has_site", "directory_site"):
         for c in lead.get("checks", []):
             n = c["num"]
             if c["status"] in ("fail", "warn") and n in CHANGES and n in new_ok:

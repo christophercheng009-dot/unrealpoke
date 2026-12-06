@@ -5,9 +5,10 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MI = 1609.34;
-const NO_SITE = ["no_site", "social_only", "ordering_only", "down", "parked"];
+const NO_SITE = ["no_site", "social_only", "ordering_only", "directory_site", "down", "parked"];
+const GRADED = ["has_site", "directory_site"];
 const STATUS_LABEL = { has_site: "Has website", no_site: "No website", social_only: "Social page only",
-  ordering_only: "Ordering page only", down: "Website down", parked: "Domain expired", blocked: "Check by hand" };
+  ordering_only: "Ordering page only", directory_site: "Directory page only", down: "Website down", parked: "Domain expired", blocked: "Check by hand" };
 const TRACK = [["new", "New"], ["contacted", "Contacted"], ["meeting", "Meeting set"], ["won", "Won"], ["no", "Not interested"]];
 
 const S = {
@@ -411,7 +412,7 @@ function renderDetail(k) {
     `<figure class="${n}"><img loading="lazy" src="/reports/${encodeURIComponent(S.scanId)}/screenshots/${encodeURIComponent(f)}" alt="${esc(n)} screenshot"><figcaption>${n === "phone" ? "On a phone" : "On a computer"}</figcaption></figure>`).join("");
   const missing = [...new Set(a.missing || [])];
   let checks = "";
-  if (a.site_status === "has_site") {
+  if (GRADED.includes(a.site_status)) {
     let grp = "";
     [...a.checks, ...a.listing_checks].forEach(c => {
       if (c.group !== grp) { grp = c.group; checks += `<div class="grp">${esc(grp)}</div>`; }
@@ -447,7 +448,7 @@ function renderDetail(k) {
     ${missing.length ? `<div class="sec"><h3>${noSite ? "Why they need a website" : blocked ? "Note" : "What their site is missing"}</h3>
       <ul class="pitch ${noSite ? "" : "good"}">${missing.map(m => `<li>${esc(m)}</li>`).join("")}</ul></div>` : ""}
     ${shots ? `<div class="sec"><h3>How their site looks</h3><div class="shots">${shots}</div></div>` : ""}
-    ${checks ? `<div class="sec"><h3>${a.site_status === "has_site" ? "23-point checklist" : "Listings"}</h3><div class="checks">${checks}</div></div>` : ""}
+    ${checks ? `<div class="sec"><h3>${a.site_status === "has_site" ? "23-point checklist" : a.site_status === "directory_site" ? "23-point checklist (their directory page)" : "Listings"}</h3><div class="checks">${checks}</div></div>` : ""}
     <div style="height:20px"></div>`;
   $("#detail").hidden = false; $("#detail").scrollTop = 0;
   $$("#detail .track button").forEach(b => b.addEventListener("click", () => saveLead(k, { status: b.dataset.s })));
@@ -592,7 +593,7 @@ function buildSection(k, a) {
   const changes = b.changes.map(c => `<li><b>${esc(c.change)}</b><span>${esc(c.why)}</span>${c.before ? `<small>Before: ${esc(c.before)}</small>` : ""}</li>`).join("");
   return `<h3>New website</h3>
     <div class="ba">
-      <div><small>${b.old.status === "has_site" ? "Current site" : "Today"}</small><b class="${old >= 70 ? "g" : old >= 50 ? "w" : "h"}">${b.old.status === "has_site" ? old : "None"}</b></div>
+      <div><small>${b.old.status === "has_site" ? "Current site" : b.old.status === "directory_site" ? "Directory page" : "Today"}</small><b class="${old >= 70 ? "g" : old >= 50 ? "w" : "h"}">${GRADED.includes(b.old.status) ? old : "None"}</b></div>
       <div class="arrow">→</div>
       <div><small>New site</small><b class="g">${nw}</b></div>
       <div class="ba-btns"><a class="btn-mini main" href="${base}index.html" target="_blank" rel="noopener">Open preview ↗</a>

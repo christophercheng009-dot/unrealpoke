@@ -85,9 +85,9 @@ tr:last-child td{border-bottom:0}
   </div>
 
   <div class="scores">
-    <div class="score"><small>Checklist score before</small><b class="{{ cls(b.old.score) if b.old.status == 'has_site' else 'h' }}">{{ b.old.score if b.old.status == "has_site" else "None" }}</b></div>
+    <div class="score"><small>Checklist score before</small><b class="{{ cls(b.old.score) if b.old.status in ('has_site', 'directory_site') else 'h' }}">{{ b.old.score if b.old.status in ("has_site", "directory_site") else "None" }}</b></div>
     <div class="score"><small>Checklist score after</small><b class="g">{{ b.new.score }}</b></div>
-    <div class="score"><small>{{ "Problems fixed" if b.old.status == "has_site" else "Must-haves added" }}</small><b>{{ b.changes|length }}</b></div>
+    <div class="score"><small>{{ "Problems fixed" if b.old.status in ("has_site", "directory_site") else "Must-haves added" }}</small><b>{{ b.changes|length }}</b></div>
     <div class="score"><small>Google rating</small><b>{% if b.facts.rating %}{{ b.facts.rating }}★{% else %}–{% endif %}</b>{% if b.facts.reviews_count %}<small style="margin-top:2px;text-transform:none;letter-spacing:0">{{ "{:,}".format(b.facts.reviews_count) }} reviews</small>{% endif %}</div>
   </div>
 

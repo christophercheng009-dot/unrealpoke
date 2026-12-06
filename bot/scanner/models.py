@@ -49,7 +49,7 @@ class Audit:
     reachable: bool = False
     platform: str = ""
     error: str = ""
-    # has_site | no_site | social_only | ordering_only | down | parked | blocked
+    # has_site | no_site | social_only | ordering_only | directory_site | down | parked | blocked
     site_status: str = "has_site"
     no_site_confidence: str = ""   # high = Google itself has no website on file
     pitch: list[str] = field(default_factory=list)  # tailored talking points for no-site leads
@@ -70,10 +70,13 @@ class Audit:
     @property
     def no_site(self) -> bool:
         """A lead with no working website of its own (not: a site we just couldn't check)."""
-        return self.site_status in ("no_site", "social_only", "ordering_only", "down", "parked")
+        return self.site_status in ("no_site", "social_only", "ordering_only", "directory_site", "down", "parked")
 
     @property
     def missing(self) -> list[str]:
+        if self.pitch and self.site_status == "directory_site":   # graded too: list what the page misses
+            return self.pitch_notes + self.pitch + [c.missing for c in self.checks + self.listing_checks
+                                                    if c.status in (FAIL, WARN) and c.missing]
         if self.pitch:
             return self.pitch_notes + self.pitch + [c.missing for c in self.listing_checks if c.status in (FAIL, WARN) and c.missing]
         out = self.pitch_notes + [c.missing for c in self.checks + self.listing_checks

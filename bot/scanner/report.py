@@ -14,7 +14,7 @@ E = html.escape
 
 
 STATUS_LABEL = {"has_site": "Has website", "no_site": "No website", "social_only": "Social page only",
-                "ordering_only": "Ordering page only", "down": "Website down", "parked": "Domain expired/parked",
+                "ordering_only": "Ordering page only", "directory_site": "Directory page only", "down": "Website down", "parked": "Domain expired/parked",
                 "blocked": "Couldn't check"}
 
 
