@@ -315,3 +315,26 @@ textarea:focus{border-color:var(--radar)}
 .layout-pick{display:block;margin:0 0 12px;font-size:.86rem}
 .layout-pick small{color:var(--muted);margin-left:8px;font-size:.76rem}
 .layout-pick select{display:block;width:100%;margin-top:6px}
+
+.prof-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px}
+.prof-grid input{width:100%;min-width:0;background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;outline:0}
+.prof-grid .wide{grid-column:1/-1}
+.email{display:grid;gap:8px;margin-top:8px}
+.email label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:.85rem;font-weight:600}
+.email input,.email textarea{width:100%;font:inherit;font-size:.9rem;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:inherit}
+.email textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84rem;line-height:1.5;resize:vertical}
+.email-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.email-btns select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:inherit}
+
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 6px}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stage b{display:block;font-size:1.4rem}
+.stage small{color:var(--muted);font-size:.72rem}
+.stage.zero{opacity:.5}
+.plan-h{margin:20px 0 8px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.task{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.task .ti{font-size:1.1rem}
+.task .tb b{display:block;font-size:.92rem}
+.task .tb small{color:var(--muted);font-size:.78rem}
+.task .tbtns{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.task.past{opacity:.7}

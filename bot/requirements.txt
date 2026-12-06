@@ -6,3 +6,4 @@ pillow>=9.1
 # Optional, but strongly recommended: real phone/desktop rendering for checks 2, 3 and 13.
 # After installing, run:  python -m playwright install chromium
 playwright>=1.45
+anthropic>=2.17

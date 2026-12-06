@@ -434,6 +434,13 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
                   "font_from": theme.get("font_from", ""), "swatches": theme.get("swatches") or
                   [theme["paper"], theme["accent"], theme.get("accent2"), theme["ink"]]},
         "research": data["research"],
+        # Who they are, for tailoring the outreach email to this restaurant (mailer/)
+        "brand": {"summary": data.get("summary", ""), "about": (data.get("about") or "")[:900],
+                  "description": (data.get("description") or "")[:400], "price_level": data.get("price_level", ""),
+                  "short_address": data.get("short_address", ""), "kind": data.get("cuisine", ""),
+                  "reviews": [{k: rv.get(k) for k in ("text", "rating", "when")} for rv in data.get("reviews") or []],
+                  "has_logo": bool(data.get("logo")), "photos": len(data.get("photos") or []),
+                  "instagram": (data.get("socials") or {}).get("instagram", "")},
         "facts": {k: data[k] for k in ("cuisine", "city", "address", "phone", "email", "rating", "reviews_count",
                                        "maps_url", "order_url", "menu_url", "reserve_url", "catering_url", "socials", "services")},
         "photo_credits": [{k: p.get(k) for k in ("file", "source", "credit", "credit_url")} for p in data["photos"]],
@@ -454,6 +461,9 @@ def list_builds(scan_id: str) -> dict:
     for f in (REPORTS / scan_id / "sites").glob("*/build.json"):
         try:
             b = json.loads(f.read_text())
+            em = f.parent / "email.json"
+            if em.exists():
+                b["email"] = json.loads(em.read_text())
             out[b["key"]] = b
         except (json.JSONDecodeError, KeyError):
             continue

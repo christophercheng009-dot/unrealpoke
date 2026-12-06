@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import mimetypes
 import os
 import shutil
@@ -262,11 +263,37 @@ class Handler(BaseHTTPRequestHandler):
                 d = safe_scan_dir(parts[2]) if len(parts) > 3 else None
                 f = (d / parts[3]).resolve() if d else None
                 return self.send_file(f) if f and d in f.parents else self.send_json({}, 404)
+            if p == "/api/plan":
+                from planner.plan import plan
+                return self.send_json(plan())
+            if p == "/api/meeting.ics":
+                from planner.plan import ics
+                d, slug = safe_scan_dir(q.get("scan_id", "")), q.get("slug", "")
+                if not d or not re.fullmatch(r"[a-z0-9-]+", slug):
+                    return self.send_json({"error": "not found"}, 404)
+                try:
+                    body = ics(d.name, slug).encode()
+                except (FileNotFoundError, KeyError):
+                    return self.send_json({"error": "No meeting booked for this restaurant"}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/calendar; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="zoom-{slug}.ics"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p == "/api/state":
                 load_env(override=True)
                 return self.send_json({
                     "has_key": bool(os.environ.get("GOOGLE_PLACES_API_KEY")),
                     "key_hint": (os.environ.get("GOOGLE_PLACES_API_KEY") or "")[-4:],
+                    "has_anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+                    "anthropic_hint": (os.environ.get("ANTHROPIC_API_KEY") or "")[-4:],
+                    "profile": {k: os.environ.get(v, "") for k, v in (("from_name", "SCOUT_FROM_NAME"),
+                                ("from_business", "SCOUT_FROM_BUSINESS"), ("from_email", "SCOUT_FROM_EMAIL"),
+                                ("from_phone", "SCOUT_FROM_PHONE"), ("from_address", "SCOUT_FROM_ADDRESS"),
+                                ("calendar", "SCOUT_CALENDAR_URL"), ("preview_base", "SCOUT_PREVIEW_BASE"),
+                                ("zoom", "SCOUT_ZOOM_URL"))},
                     "has_brave": bool(os.environ.get("BRAVE_SEARCH_API_KEY")),
                     "brave_hint": (os.environ.get("BRAVE_SEARCH_API_KEY") or "")[-4:],
                     "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
@@ -359,6 +386,14 @@ class Handler(BaseHTTPRequestHandler):
             vals = {}
             if "google_key" in b:
                 vals["GOOGLE_PLACES_API_KEY"] = (b["google_key"] or "").strip()
+            for k, env in (("from_name", "SCOUT_FROM_NAME"), ("from_business", "SCOUT_FROM_BUSINESS"),
+                           ("from_email", "SCOUT_FROM_EMAIL"), ("from_phone", "SCOUT_FROM_PHONE"),
+                           ("from_address", "SCOUT_FROM_ADDRESS"), ("calendar", "SCOUT_CALENDAR_URL"),
+                           ("preview_base", "SCOUT_PREVIEW_BASE"), ("zoom", "SCOUT_ZOOM_URL")):
+                if k in b:
+                    vals[env] = " ".join(str(b[k] or "").split())[:300]
+            if b.get("anthropic_key"):
+                vals["ANTHROPIC_API_KEY"] = b["anthropic_key"].strip()
             if "brave_key" in b:
                 vals["BRAVE_SEARCH_API_KEY"] = (b["brave_key"] or "").strip()
             if "max_google_calls" in b:
@@ -372,6 +407,36 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Scan not found"}, 404)
             keys = [k for k in (b.get("keys") or []) if isinstance(k, str)][:50]
             return self.send_json({"ok": True, "queued": BUILDS.add(b["scan_id"], keys)})
+        if p in ("/api/meeting", "/api/outcome", "/api/followed_up"):
+            from planner import plan as pl
+            d, slug = safe_scan_dir(b.get("scan_id", "")), b.get("slug", "")
+            if not d or not re.fullmatch(r"[a-z0-9-]+", slug) or not (d / "sites" / slug / "build.json").exists():
+                return self.send_json({"error": "Build that site first"}, 404)
+            load_env(override=True)
+            try:
+                if p == "/api/meeting":
+                    return self.send_json(pl.book(d.name, slug, b["when"], int(b.get("minutes") or 20), str(b.get("notes", ""))))
+                if p == "/api/outcome":
+                    return self.send_json(pl.set_outcome(d.name, slug, b.get("outcome", "")))
+                return self.send_json(pl.mark_followed_up(d.name, slug))
+            except (KeyError, ValueError):
+                return self.send_json({"error": "Pick a date and time"}, 400)
+            except FileNotFoundError:
+                return self.send_json({"error": "Draft the email first"}, 404)
+        if p in ("/api/email", "/api/email/save"):
+            from mailer import draft as mail
+            d = safe_scan_dir(b.get("scan_id", ""))
+            slug = b.get("slug", "")
+            if not d or not re.fullmatch(r"[a-z0-9-]+", slug) or not (d / "sites" / slug / "build.json").exists():
+                return self.send_json({"error": "Build that site first"}, 404)
+            load_env(override=True)
+            try:
+                if p == "/api/email":
+                    return self.send_json(mail.draft(d.name, slug, use_claude=b.get("claude", True)))
+                return self.send_json(mail.save_edit(d.name, slug, str(b.get("subject", ""))[:300],
+                                                     str(b.get("body", ""))[:20000], b.get("status")))
+            except FileNotFoundError:
+                return self.send_json({"error": "Draft the email first"}, 404)
         if p.startswith("/api/scans/") and p.endswith("/lead"):
             d = safe_scan_dir(p.split("/")[3])
             if not d:

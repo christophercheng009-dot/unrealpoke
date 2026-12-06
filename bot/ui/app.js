@@ -497,6 +497,8 @@ async function loadState() {
   S.hasKey = st.has_key; S.cap = st.max_google_calls;
   $("#keywarn").hidden = st.has_key;
   $("#key-status").textContent = st.has_key ? `A key ending in …${st.key_hint} is saved.` : "No key saved yet.";
+  $("#anthropic-status").textContent = st.has_anthropic ? `A key ending in …${st.anthropic_hint} is saved.` : "No key saved: emails use the built-in template.";
+  Object.entries(st.profile || {}).forEach(([k, v]) => { const el = $(`#pf-${k}`); if (el) el.value = v; });
   $("#brave-status").textContent = st.has_brave ? `A key ending in …${st.brave_hint} is saved.` : "No key saved: only likely web addresses are tried.";
   $("#opt-cap").value = [20, 40, 80, 150].includes(S.cap) ? S.cap : 40;
   $("#cap-default").value = $("#opt-cap").value;
@@ -507,7 +509,9 @@ $("#save-settings").addEventListener("click", async () => {
   const body = { max_google_calls: +$("#cap-default").value };
   if ($("#key").value.trim()) body.google_key = $("#key").value.trim();
   if ($("#brave").value.trim()) body.brave_key = $("#brave").value.trim();
-  try { await api("/api/settings", body); $("#key").value = ""; $("#brave").value = ""; await loadState();
+  if ($("#anthropic").value.trim()) body.anthropic_key = $("#anthropic").value.trim();
+  $$("[id^=pf-]").forEach(el => (body[el.id.slice(3)] = el.value.trim()));
+  try { await api("/api/settings", body); $("#key").value = ""; $("#brave").value = ""; $("#anthropic").value = ""; await loadState();
     $("#saved").hidden = false; setTimeout(() => ($("#saved").hidden = true), 2000); }
   catch (err) { toast(err.message, true); }
 });
@@ -527,9 +531,70 @@ function show(v) {
   else centerPin.setOpacity(1);
   if (v === "scan") { closeDetail(); }
   if (v === "history") loadHistory();
+  if (v === "plan") loadPlan();
   if (v === "leads" && !S.results.size) $("#leads").innerHTML = `<div class="empty">Run a scan, or open one from History.</div>`;
 }
 $$(".rail-btn").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+
+/* ------------------------------------------------------------ planner */
+const TASK_ICON = { prep: "📅", reply: "💬", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
+const TASK_BTN = { prep: "Open", reply: "Book meeting", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Open email", draft: "Draft email", build: "Build site" };
+async function loadPlan() {
+  let P;
+  try { P = await api("/api/plan"); } catch (err) { toast(err.message, true); return; }
+  S.plan = P;
+  $("#pipeline").innerHTML = P.pipeline.map(s => `<div class="stage${s.count ? "" : " zero"}"><b>${s.count}</b><small>${esc(s.label)}</small></div>`).join("");
+  const fmt = w => new Date(w).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const upcoming = P.meetings.filter(m => !m.outcome);
+  $("#meetings").innerHTML = upcoming.length ? upcoming.map((m, i) => `
+    <div class="task${m.past ? " past" : ""}"><div class="ti">📅</div><div class="tb"><b>${esc(m.name)}</b><small>${fmt(m.when)} · ${m.minutes} min${m.zoom ? " · Zoom link set" : " · add your Zoom link in Settings"}${m.notes ? " · " + esc(m.notes) : ""}</small></div>
+      <div class="tbtns"><a class="btn-mini" href="/api/meeting.ics?scan_id=${encodeURIComponent(m.scan_id)}&slug=${encodeURIComponent(m.slug)}">Add to calendar</a>
+      <a class="btn-mini" target="_blank" rel="noopener" href="/reports/${encodeURIComponent(m.scan_id)}/sites/${encodeURIComponent(m.slug)}/report.html">Prep notes ↗</a>
+      <button class="btn-mini" data-out="${i}">Outcome</button></div></div>`).join("")
+    : `<p class="tiny">No meetings booked yet. When a restaurant replies with a time, book it from their email box or the To-do list.</p>`;
+  $("#tasks").innerHTML = P.tasks.length ? P.tasks.map((t, i) => `
+    <div class="task"><div class="ti">${TASK_ICON[t.kind] || "•"}</div><div class="tb"><b>${esc(t.title)}</b><small>${esc(t.why)} · ${esc(t.scan)}</small></div>
+      <div class="tbtns"><button class="btn-mini main" data-task="${i}">${TASK_BTN[t.kind] || "Open"}</button></div></div>`).join("")
+    : `<p class="tiny">Nothing to do. Run a scan to find new leads.</p>`;
+  $$("#tasks [data-task]").forEach(btn => btn.addEventListener("click", () => doTask(P.tasks[+btn.dataset.task])));
+  $$("#meetings [data-out]").forEach(btn => btn.addEventListener("click", () => recordOutcome(upcoming[+btn.dataset.out])));
+}
+async function openLead(t) {
+  if (S.scanId !== t.scan_id) await openScan(t.scan_id);
+  show("leads"); selectLead(t.key, true);
+  setTimeout(() => ($("#email-sec") || $("#build-sec"))?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+}
+async function doTask(t) {
+  if (t.kind === "follow_up") {
+    await navigator.clipboard.writeText(`Subject: ${t.follow_up.subject}\n\n${t.follow_up.body}`).catch(() => {});
+    if (confirm(`Follow-up for ${t.name} copied. Send it as a reply in the same email thread.\n\nMark it as followed up?`)) {
+      await api("/api/followed_up", { scan_id: t.scan_id, slug: t.slug }); loadPlan();
+    }
+    return;
+  }
+  if (t.kind === "reply") return bookMeeting(t);
+  if (t.kind === "outcome") return recordOutcome(t);
+  if (t.kind === "build") { if (S.scanId !== t.scan_id) await openScan(t.scan_id); S.scanId = t.scan_id; return queueBuilds([t.key]); }
+  return openLead(t);
+}
+async function bookMeeting(t) {
+  const when = prompt(`When is the Zoom with ${t.name}? (e.g. 2026-12-10 15:30)`);
+  if (!when) return;
+  const iso = when.trim().replace(" ", "T");
+  const minutes = +(prompt("How long, in minutes?", "20") || 20);
+  const notes = prompt("Any notes for the call? (optional)") || "";
+  try {
+    await api("/api/meeting", { scan_id: t.scan_id, slug: t.slug, when: iso, minutes, notes });
+    toast("Meeting booked. Click 'Add to calendar' for the invite.");
+    if (S.builds[t.key]?.email) S.builds[t.key].email.status = "meeting";
+    loadPlan();
+  } catch (err) { toast(err.message, true); }
+}
+async function recordOutcome(t) {
+  const won = confirm(`Did ${t.name} say yes?\n\nOK = Won · Cancel = Not interested`);
+  try { await api("/api/outcome", { scan_id: t.scan_id, slug: t.slug, outcome: won ? "won" : "not_interested" }); toast(won ? "Nice! Marked as won." : "Marked as not interested."); loadPlan(); }
+  catch (err) { toast(err.message, true); }
+}
 
 /* ------------------------------------------------------------ boot */
 (async function boot() {
@@ -605,8 +670,64 @@ function buildSection(k, a) {
     ${b.kept.length ? `<h3 style="margin-top:18px">Kept from their current site</h3><div class="kept">${b.kept.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
     ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <div style="margin-top:18px">${linksBox(k)}${layoutPick(k, b.layout ? `${b.layout} (${b.layout_why || ""})` : "bold")}<button class="btn-mini" id="rebuild2">Rebuild with these settings</button></div>
-    <p class="tiny" style="margin-top:10px"><a href="${base}report.html" target="_blank" rel="noopener">Full change report ↗</a> · colors from ${esc(b.theme.palette_from || "a cuisine palette")}</p>`;
+    <p class="tiny" style="margin-top:10px"><a href="${base}report.html" target="_blank" rel="noopener">Full change report ↗</a> · colors from ${esc(b.theme.palette_from || "a cuisine palette")}</p>
+    <div id="email-sec">${emailBox(b)}</div>`;
 }
+const EMAIL_STATUS = [["draft", "Draft"], ["sent", "Sent"], ["replied", "Replied"], ["meeting", "Meeting booked"], ["won", "Won"], ["not_interested", "Not interested"]];
+function emailBox(b) {
+  const e = b.email;
+  if (S.drafting === b.slug) return `<h3 style="margin-top:22px">Outreach email</h3><div class="building"><span class="spin"></span><ul><li>Writing an email for ${esc(b.name)}…</li></ul></div>`;
+  if (!e) return `<h3 style="margin-top:22px">Outreach email</h3>
+    <button class="btn-build" id="draft-email">✉️ Draft an email for ${esc(b.name)}</button>
+    <p class="tiny">Written for this restaurant from its reviews, story, style and the changes above. Nothing is sent: you review it and send it yourself.</p>`;
+  const warn = [e.note && `<div class="note warn">${esc(e.note)}</div>`,
+    e.missing_profile?.length && `<div class="note warn">Add ${esc(e.missing_profile.join(", "))} in <a href="#" data-goto="settings">Settings</a>, then redraft.</div>`,
+    !e.to && `<div class="note">No email address found for them. Use their contact form, Instagram DMs or call, or paste the address once you have it.</div>`].filter(Boolean).join("");
+  return `<h3 style="margin-top:22px">Outreach email <span class="tag ${e.how === "Claude" ? "ok" : "gray"}">${e.how === "Claude" ? "written by Claude" : "template"}</span></h3>
+    ${warn}
+    <div class="email">
+      <label>To <input id="em-to" value="${esc(e.to || "")}" placeholder="their email"></label>
+      <label>Subject <input id="em-subject" value="${esc(e.subject)}"></label>
+      <textarea id="em-body" rows="16">${esc(e.body)}</textarea>
+      ${e.tailoring?.length ? `<p class="tiny">Tailored with: ${e.tailoring.map(esc).join(" · ")}</p>` : ""}
+      <div class="email-btns">
+        <button class="btn-mini main" id="em-save">Save edits</button>
+        <button class="btn-mini" id="em-copy">Copy</button>
+        <a class="btn-mini" id="em-open" href="#">Open in Mail ↗</a>
+        <button class="btn-mini" id="em-redraft">Redraft</button>
+        <button class="btn-mini" id="em-meet">${e.meeting ? "Change meeting" : "Book meeting"}</button>
+        ${e.meeting ? `<a class="btn-mini" href="/api/meeting.ics?scan_id=${encodeURIComponent(S.scanId)}&slug=${encodeURIComponent(b.slug)}">📅 ${new Date(e.meeting.when).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</a>` : ""}
+        <select id="em-status">${EMAIL_STATUS.map(([v, l]) => `<option value="${v}"${v === e.status ? " selected" : ""}>${l}</option>`).join("")}</select>
+      </div>
+    </div>`;
+}
+function wireEmail(k) {
+  const b = S.builds[k]; if (!b) return;
+  const draft = async () => {
+    S.drafting = b.slug; refreshEmail(k);
+    try { b.email = await api("/api/email", { scan_id: S.scanId, slug: b.slug }); toast("Email drafted"); }
+    catch (err) { toast(err.message, true); }
+    S.drafting = null; refreshEmail(k);
+  };
+  const save = async (status) => {
+    try { b.email = await api("/api/email/save", { scan_id: S.scanId, slug: b.slug, subject: $("#em-subject").value,
+      body: $("#em-body").value, status: status || $("#em-status").value }); b.email.to = $("#em-to").value; toast("Saved"); }
+    catch (err) { toast(err.message, true); }
+  };
+  $("#draft-email")?.addEventListener("click", draft);
+  $("#em-redraft")?.addEventListener("click", () => { if (confirm("Replace this draft with a new one? Your edits will be lost.")) draft(); });
+  $("#em-save")?.addEventListener("click", () => save());
+  $("#em-meet")?.addEventListener("click", async () => {
+    await bookMeeting({ scan_id: S.scanId, slug: b.slug, key: k, name: b.name });
+    const d = await api(`/api/builds/${encodeURIComponent(S.scanId)}`); S.builds = d.builds; refreshEmail(k);
+  });
+  $("#em-status")?.addEventListener("change", e => save(e.target.value));
+  $("#em-copy")?.addEventListener("click", async () => { await navigator.clipboard.writeText(`Subject: ${$("#em-subject").value}\n\n${$("#em-body").value}`); toast("Copied"); });
+  $("#em-open")?.addEventListener("click", e => { e.preventDefault();
+    location.href = `mailto:${encodeURIComponent($("#em-to").value)}?subject=${encodeURIComponent($("#em-subject").value)}&body=${encodeURIComponent($("#em-body").value)}`; });
+  $$("#email-sec [data-goto]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); show(a.dataset.goto); }));
+}
+function refreshEmail(k) { const sec = $("#email-sec"); if (sec && S.builds[k]) { sec.innerHTML = emailBox(S.builds[k]); wireEmail(k); } }
 function wireBuild(k) {
   const go = () => queueBuilds([k]);
   const one = $("#build-one"), re = $("#rebuild"), re2 = $("#rebuild2"), box = $("#links-in");
@@ -624,6 +745,7 @@ function wireBuild(k) {
   if (one) one.addEventListener("click", goSave);
   if (re) re.addEventListener("click", goSave);
   if (re2) re2.addEventListener("click", goSave);
+  wireEmail(k);
   $$("#build-sec .shots img").forEach(img => img.addEventListener("click", () => {
     const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${img.src}" alt="">`;
     lb.addEventListener("click", () => lb.remove()); document.body.appendChild(lb);
