@@ -132,6 +132,8 @@ def book(scan_id: str, slug: str, when: str, minutes: int = 20, notes: str = "")
                     "zoom": os.environ.get("SCOUT_ZOOM_URL", "").strip(), "uid": e.get("meeting", {}).get("uid") or uuid.uuid4().hex}
     e.setdefault("history", []).append({"status": "meeting", "at": dt.datetime.now().isoformat(timespec="seconds")})
     f.write_text(json.dumps(e, indent=1), encoding="utf-8")
+    from team.activity import log as feed
+    feed("planner", f"Booked a Zoom with {slug.rsplit('-', 1)[0].replace('-', ' ').title()} for {start:%a %b %-d, %-I:%M %p}", "done")
     return e
 
 
@@ -145,6 +147,8 @@ def set_outcome(scan_id: str, slug: str, outcome: str) -> dict:
         e["meeting"]["outcome"] = outcome
     e.setdefault("history", []).append({"status": outcome, "at": dt.datetime.now().isoformat(timespec="seconds")})
     f.write_text(json.dumps(e, indent=1), encoding="utf-8")
+    from team.activity import log as feed
+    feed("planner", f"{slug.rsplit('-', 1)[0].replace('-', ' ').title()}: {'won!' if outcome == 'won' else 'not interested'}", "done")
     return e
 
 

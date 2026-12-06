@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scout City · Restaurant Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/ui/city.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◆</span><div><b>Scout City</b><small>Restaurant Scout operations</small></div></div>
+  <div class="pipe" id="pipe"></div>
+  <div class="top-btns">
+    <button class="btn ghost" id="btn-plan">Today's plan</button>
+    <button class="btn main" id="btn-meet">Call a meeting</button>
+    <a class="btn ghost" href="/" title="Back to the scanner app">Scanner app ↗</a>
+    <div class="boss" title="That's you"><span>★</span>Boss</div>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="sky"><div class="stars"></div></div>
+  <svg id="city" viewBox="-560 -150 1120 700" preserveAspectRatio="xMidYMid meet" aria-label="The city of bots"></svg>
+  <div id="bubbles"></div>
+  <div class="hint" id="hint">Click a building to walk in and talk to that bot</div>
+
+  <aside class="feed">
+    <h4><span class="live"></span>Live in the city</h4>
+    <ul id="feed"></ul>
+  </aside>
+
+  <div class="due" id="due" hidden>
+    <b>Weekly meeting due</b><span>The Manager wants to review the week with the team.</span>
+    <button class="btn main sm" id="due-go">Start it</button>
+  </div>
+</main>
+
+<!-- a bot's office -->
+<aside class="office" id="office" hidden>
+  <button class="x" id="office-x" aria-label="Close">✕</button>
+  <div class="office-head" id="office-head"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <section class="tab-body" id="tab-body"></section>
+  <form class="say" id="say">
+    <textarea id="say-in" rows="2" placeholder="Talk to this bot…"></textarea>
+    <button class="btn main" id="say-go">Send</button>
+  </form>
+</aside>
+
+<!-- meeting room -->
+<div class="modal" id="meeting" hidden>
+  <div class="room">
+    <button class="x" id="meeting-x" aria-label="Close">✕</button>
+    <div class="room-head" id="room-head"></div>
+    <div class="table" id="table"></div>
+    <div class="transcript" id="transcript"></div>
+    <div class="room-ideas" id="room-ideas"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/ui/city.js"></script>
+</body>
+</html>

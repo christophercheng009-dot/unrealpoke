@@ -208,8 +208,8 @@ def template_email(b: dict, prof: dict) -> dict:
     if q and layout in ("editorial", "cozy", "bold"):
         intro += f' One guest wrote: "{q}"'
     link = f"\n\nHere's the preview: {fx['preview_link']}" if fx["preview_link"] else ""
-    top = ranked_changes(fx, layout)[:4]
-    bullets = "\n".join(f"- {_sentence(c['change'])} {_sentence(c['why_it_helps'])}" for c in top)
+    top = ranked_changes(fx, layout)[:3]
+    bullets = "\n".join(f"- {_sentence(c['change'].split(', with ')[0].split(': ')[0])} {_sentence(c['why_it_helps'].split('. ')[0])}" for c in top)
     if fx["status"] == "has_site":
         kept = " I kept your " + " and ".join(k.lower().replace("your ", "") for k in fx["kept_from_their_site"][:2]) + \
                ", so it still feels like you." if fx["kept_from_their_site"] else ""
@@ -311,6 +311,8 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
            "drafted": dt.datetime.now().isoformat(timespec="seconds"), "status": "draft",
            "first_draft": {"subject": out["subject"], "body": out["body"]}}
     (d / "email.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    from team.activity import log as feed
+    feed("writer", f"Drafted the email for {b['name']} ({rec['how']})", "done", scan_id=scan_id, slug=slug)
     return rec
 
 

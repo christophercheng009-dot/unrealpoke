@@ -16,6 +16,24 @@ A local app (run `Restaurant Scout.command`, served by `app.py` on localhost) wi
    invite (.ics) carrying the Zoom link and prep notes. Restaurants book through the booking link in the email;
    times agreed by reply are logged here.
 
+## Scout City (`team/`, `/city`)
+
+The owner is the boss; the bots live in a city they can walk around (`ui/city.html`, `city.js`, `city.css`):
+Manager (City Hall), Scout (Radar Tower), Builder (Design Studio), Writer (Post Office), Planner (Clock Tower),
+and Your HQ (today's plan and The Scout City Daily).
+- `team/activity.py`: the live feed; every bot logs what it does to `reports/team/activity.jsonl`.
+- `team/metrics.py`: real numbers from scans, builds, emails, your edits and outcomes.
+- `team/quality.py`: the Manager's quality bar (emails: blanks, no opt-out, too long, price, hype, no Zoom ask,
+  doesn't name the restaurant, near-duplicates; sites: below 85/100, barely better than the old site, no photos or
+  reviews; blocked leads, overdue follow-ups). Grades each bot A–F.
+- `team/meeting.py`: meetings chaired by the Manager (Claude with a key, rule-based without). Proposals go to the
+  ideas board; the boss approves or rejects. An approved idea becomes a task to paste into Claude Code. Nothing in
+  the code changes on its own.
+- `team/reports.py`: daily reports per bot (did, numbers, issues, next) plus the Manager's briefing.
+  Saved in `reports/team/daily/<date>.json`.
+- `team/chat.py`: talk to any bot. They read real data through tools and can only *propose* actions (scan, build,
+  draft, book, meeting) as cards the boss approves.
+
 `playbook.md` holds the sales side (pricing, pitch, email rules). Read it before changing anything customer-facing.
 
 ## Rules (decided with the owner; don't undo them without asking)

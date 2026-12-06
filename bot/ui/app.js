@@ -811,3 +811,4 @@ function renderPickBar(list) {
   });
 }
 $("#open-sites").addEventListener("click", () => window.open("/reports/sites.html", "_blank"));
+$("#open-city").addEventListener("click", () => window.open("/city", "_blank"));

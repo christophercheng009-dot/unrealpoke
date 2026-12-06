@@ -60,8 +60,14 @@ class Job:
         return True
 
     def _run(self, opts):
+        from team.activity import log as feed
+        label = opts.get("label") or opts.get("location") or "an area"
+        self.label = label
+        feed("scout", f"Started scanning {label} ({opts.get('radius_mi', 1):g} mi)", "work")
         try:
-            run_scan(opts, self.emit, self.cancel)
+            out, audits, meta = run_scan(opts, self.emit, self.cancel)
+            feed("scout", f"Finished {label}: {len(audits)} restaurants, {sum(1 for a in audits if a.no_site)} with no real site, "
+                          f"{len(meta.get('chains_skipped') or [])} chains skipped", "done")
         except Cancelled:
             self.emit("log", {"msg": "Scan stopped. Results so far were saved."})
         except Exception as e:  # show the problem in the app instead of a stack trace
@@ -126,9 +132,14 @@ class BuildQueue:
                     time.sleep(1)  # let the scan finish writing
                 if not leads.exists():
                     raise ValueError("This scan didn't finish, so it has no saved results to build from. Run it again.")
-                build_site(scan_id, key, emit=lambda kind, d: kind == "log" and self.log.setdefault(key, []).append(d["msg"]))
+                res = build_site(scan_id, key, emit=lambda kind, d: kind == "log" and self.log.setdefault(key, []).append(d["msg"]))
+                from team.activity import log as feed
+                feed("builder", f"Built {res['name']}: {res['new']['score']}/100 ({res.get('layout', '')} layout)", "done",
+                     scan_id=scan_id, slug=res["slug"])
             except ValueError as e:
                 self.errors[key] = str(e)
+                from team.activity import log as feed
+                feed("builder", f"A build failed: {e}", "error")
             except KeyError:
                 self.errors[key] = "That restaurant isn't in the saved scan results (it may have been skipped as a franchise)."
             except Exception as e:
@@ -139,6 +150,44 @@ class BuildQueue:
 
 
 BUILDS = BuildQueue()
+
+
+# ---------------------------------------------------------------- the city (team HQ)
+CITY = {"meeting_busy": False}
+
+
+def city_state() -> dict:
+    import datetime as _dt
+    from planner.plan import plan
+    from team import activity, agents, chat, meeting, metrics, quality
+    m, q, p = metrics.gather(), quality.run(), plan()
+    ideas = meeting.ideas()
+    m["proposals_open"] = sum(1 for i in ideas if i["status"] == "proposed")
+    m["quality_flags"] = q["summary"]["high"] + q["summary"]["medium"]
+    with BUILDS.lock:
+        cur = BUILDS.current
+        pend = list(BUILDS.pending)
+    cur_name = ""
+    if cur:
+        try:
+            from builder.build import find_lead
+            cur_name = find_lead(*cur)[0]["restaurant"]["name"]
+        except Exception:
+            cur_name = "a site"
+    done = sum(1 for e in JOB.events if e.get("kind") == "result") if JOB.running else 0
+    total = next((e.get("total") for e in reversed(JOB.events) if e.get("kind") == "found"), 0) if JOB.running else 0
+    live = {"scan": {"running": JOB.running, "label": getattr(JOB, "label", ""), "done": done, "total": total},
+            "build": {"current": cur_name, "pending": pend}, "meeting_busy": CITY["meeting_busy"], "chat_busy": bool(chat.BUSY)}
+    from team import reports
+    if not (reports.DAILY / f"{_dt.date.today().isoformat()}.json").exists():
+        reports.get()          # the day's first visit: bots file their daily reports
+    last = meeting.last_meeting_at()
+    return {"agents": agents.status(live, p, m), "busy": sorted(chat.BUSY), "metrics": m, "quality": q,
+            "ideas": sorted(ideas, key=lambda i: ({"proposed": 0, "approved": 1, "done": 2, "rejected": 3}.get(i["status"], 4), i.get("proposed", "")), reverse=False),
+            "meetings": [{k: v for k, v in x.items() if k != "metrics"} for x in meeting.meetings(10)],
+            "activity": activity.recent(50), "pipeline": p["pipeline"], "tasks": p["tasks"][:12], "task_count": len(p["tasks"]),
+            "meeting_due": not last or (_dt.datetime.now() - last).days >= 7,
+            "has_claude": bool(os.environ.get("ANTHROPIC_API_KEY"))}
 
 
 # ---------------------------------------------------------------- helpers
@@ -250,6 +299,8 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         p = unquote(u.path)
         try:
+            if p in ("/city", "/city.html"):
+                return self.send_file(UI / "city.html")
             if p in ("/", "/index.html"):
                 return self.send_file(UI / "index.html")
             if p.startswith("/ui/"):
@@ -263,6 +314,16 @@ class Handler(BaseHTTPRequestHandler):
                 d = safe_scan_dir(parts[2]) if len(parts) > 3 else None
                 f = (d / parts[3]).resolve() if d else None
                 return self.send_file(f) if f and d in f.parents else self.send_json({}, 404)
+            if p == "/api/city":
+                return self.send_json(city_state())
+            if p == "/api/city/daily":
+                import datetime as _dt
+                from team import reports
+                day = _dt.date.fromisoformat(q["date"]) if re.fullmatch(r"\d{4}-\d\d-\d\d", q.get("date", "")) else None
+                return self.send_json({**reports.get(day, refresh=q.get("refresh") == "1"), "days": reports.days()})
+            if p == "/api/city/chat":
+                from team import chat
+                return self.send_json({"history": chat.history(q.get("agent", "manager"))})
             if p == "/api/plan":
                 from planner.plan import plan
                 return self.send_json(plan())
@@ -407,6 +468,36 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Scan not found"}, 404)
             keys = [k for k in (b.get("keys") or []) if isinstance(k, str)][:50]
             return self.send_json({"ok": True, "queued": BUILDS.add(b["scan_id"], keys)})
+        if p.startswith("/api/city/"):
+            from team import chat, meeting
+            load_env(override=True)
+            if p == "/api/city/chat":
+                txt = str(b.get("text", "")).strip()[:4000]
+                if not txt:
+                    return self.send_json({"error": "Say something"}, 400)
+                try:
+                    return self.send_json(chat.ask(b.get("agent", "manager"), txt))
+                except KeyError:
+                    return self.send_json({"error": "No such bot"}, 404)
+            if p == "/api/city/clear":
+                chat.clear(b.get("agent", ""))
+                return self.send_json({"ok": True})
+            if p == "/api/city/meeting":
+                if CITY["meeting_busy"]:
+                    return self.send_json({"error": "A meeting is already going"}, 409)
+                CITY["meeting_busy"] = True
+                try:
+                    return self.send_json(meeting.hold(b.get("kind", "weekly"), str(b.get("topic", ""))[:300],
+                                                       use_claude=b.get("claude", True)))
+                finally:
+                    CITY["meeting_busy"] = False
+            if p == "/api/city/idea":
+                try:
+                    it = meeting.decide(b.get("id", ""), b.get("decision", ""), str(b.get("note", "")))
+                except KeyError:
+                    return self.send_json({"error": "Idea not found"}, 404)
+                return self.send_json({**it, "task": meeting.task_prompt(it)})
+            return self.send_json({"error": "not found"}, 404)
         if p in ("/api/meeting", "/api/outcome", "/api/followed_up"):
             from planner import plan as pl
             d, slug = safe_scan_dir(b.get("scan_id", "")), b.get("slug", "")
