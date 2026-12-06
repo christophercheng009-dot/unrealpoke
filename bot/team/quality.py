@@ -46,7 +46,15 @@ def check_email(e: dict, b: dict) -> list[dict]:
     if not ASK_RX.search(main):
         out.append(_flag("medium", "writer", f"{b['name']}: no call ask", "Every first email should end with the 15-minute Google Meet (or phone call) ask.", **t))
     if not e.get("to") and e.get("status", "draft") == "draft":
-        out.append(_flag("low", "writer", f"{b['name']}: no address to send to", "Find their email, contact form or Instagram before sending.", **t))
+        note = e.get("contact_note") or (b.get("contact") or {}).get("note", "")
+        if note:   # the finder looked and said how to reach them instead: a reminder, not a mistake
+            out.append(_flag("low", "writer", f"{b['name']}: no email, reach them another way", note, **t))
+        else:
+            out.append(_flag("medium", "writer", f"{b['name']}: no address and no plan to reach them",
+                             "Nobody looked for their email yet: press Find their email, or note their phone, contact form or Instagram.", **t))
+    elif e.get("to") and e.get("to_confidence") == "check" and e.get("status", "draft") == "draft":
+        out.append(_flag("medium", "writer", f"{b['name']}: email address not confirmed",
+                         f"{e['to']} came from {e.get('to_source') or 'a web search'} and isn't clearly theirs: double-check before sending.", **t))
     if b["name"].split()[0].lower() not in main.lower() and not re.search(r"[^\x00-\x7f]", b["name"]):
         out.append(_flag("medium", "writer", f"{b['name']}: doesn't name the restaurant", "A tailored email should mention them by name.", **t))
     return out
