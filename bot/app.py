@@ -524,8 +524,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if p == "/api/email":
                     return self.send_json(mail.draft(d.name, slug, use_claude=b.get("claude", True)))
+                to = b.get("to")
+                to = str(to)[:300] if isinstance(to, str) else None
                 return self.send_json(mail.save_edit(d.name, slug, str(b.get("subject", ""))[:300],
-                                                     str(b.get("body", ""))[:20000], b.get("status")))
+                                                     str(b.get("body", ""))[:20000], b.get("status"), to))
             except FileNotFoundError:
                 return self.send_json({"error": "Draft the email first"}, 404)
         if p.startswith("/api/scans/") and p.endswith("/lead"):

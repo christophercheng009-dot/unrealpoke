@@ -316,10 +316,12 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
     return rec
 
 
-def save_edit(scan_id: str, slug: str, subject: str, body: str, status: str | None = None) -> dict:
+def save_edit(scan_id: str, slug: str, subject: str, body: str, status: str | None = None, to: str | None = None) -> dict:
     f = site_dir(scan_id, slug) / "email.json"
     rec = json.loads(f.read_text())
     rec.update(subject=subject, body=body, edited=dt.datetime.now().isoformat(timespec="seconds"))
+    if to is not None:
+        rec["to"] = to.strip()
     if status in ("draft", "sent", "replied", "meeting", "won", "not_interested"):
         rec["status"] = status
         rec.setdefault("history", []).append({"status": status, "at": rec["edited"]})

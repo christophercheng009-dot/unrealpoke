@@ -493,7 +493,7 @@ async function loadHistory() {
 
 /* ------------------------------------------------------------ settings */
 async function loadState() {
-  const st = await api("/api/state");
+  const st = await api("/api/state"); S.state = st;
   S.hasKey = st.has_key; S.cap = st.max_google_calls;
   $("#keywarn").hidden = st.has_key;
   $("#key-status").textContent = st.has_key ? `A key ending in …${st.key_hint} is saved.` : "No key saved yet.";
@@ -538,7 +538,7 @@ $$(".rail-btn").forEach(b => b.addEventListener("click", () => show(b.dataset.vi
 
 /* ------------------------------------------------------------ planner */
 const TASK_ICON = { prep: "📅", reply: "💬", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
-const TASK_BTN = { prep: "Open", reply: "Book meeting", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Open email", draft: "Draft email", build: "Build site" };
+const TASK_BTN = { prep: "Open", reply: "Book meeting", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Send in Gmail ↗", draft: "Draft email", build: "Build site" };
 async function loadPlan() {
   let P;
   try { P = await api("/api/plan"); } catch (err) { toast(err.message, true); return; }
@@ -592,6 +592,16 @@ async function doTask(t) {
     if (confirm(`Follow-up for ${t.name} copied. Send it as a reply in the same email thread.\n\nMark it as followed up?`)) {
       await api("/api/followed_up", { scan_id: t.scan_id, slug: t.slug }); loadPlan();
     }
+    return;
+  }
+  if (t.kind === "send" && t.email?.to) {
+    window.open(gmailUrl(t.email.to, t.email.subject, t.email.body), "_blank");
+    setTimeout(async () => {
+      if (confirm(`Sent the email to ${t.name} from Gmail?\n\nOK marks it as sent (the Planner reminds you to follow up in 5 days).`)) {
+        await api("/api/email/save", { scan_id: t.scan_id, slug: t.slug, subject: t.email.subject, body: t.email.body, status: "sent" });
+        loadPlan();
+      }
+    }, 800);
     return;
   }
   if (t.kind === "reply") return bookMeeting(t);
@@ -696,12 +706,31 @@ function buildSection(k, a) {
     <div id="email-sec">${emailBox(b)}</div>`;
 }
 const EMAIL_STATUS = [["draft", "Draft"], ["sent", "Sent"], ["replied", "Replied"], ["meeting", "Meeting booked"], ["won", "Won"], ["not_interested", "Not interested"]];
+// Gmail compose window, filled in: you review it and press Send yourself (we never send).
+function gmailUrl(to, subject, body) {
+  const q = new URLSearchParams({ view: "cm", fs: "1", to: to || "", su: subject || "", body: body || "" });
+  const me = S.state?.profile?.from_email || "";
+  if (/@/.test(me)) q.set("authuser", me);   // opens the right Gmail account if you have several
+  return "https://mail.google.com/mail/?" + q.toString();
+}
+// Open the tab during the click (browsers block tabs opened later), then point it at Gmail once the email is ready.
+function gmailTab() {
+  const w = window.open("", "_blank");
+  if (w) w.document.write("<p style='font:16px system-ui;padding:40px;color:#555'>Writing your email…</p>");
+  return w;
+}
+function sendInGmail(w, e, name) {
+  if (!e.to) { w?.close(); toast(`No email address found for ${name}: add one in the To box, or use their contact form`, true); return false; }
+  const url = gmailUrl(e.to, e.subject, e.body);
+  if (w) w.location.href = url; else window.open(url, "_blank");
+  return true;
+}
 function emailBox(b) {
   const e = b.email;
   if (S.drafting === b.slug) return `<h3 style="margin-top:22px">Outreach email</h3><div class="building"><span class="spin"></span><ul><li>Writing an email for ${esc(b.name)}…</li></ul></div>`;
   if (!e) return `<h3 style="margin-top:22px">Outreach email</h3>
-    <button class="btn-build" id="draft-email">✉️ Draft an email for ${esc(b.name)}</button>
-    <p class="tiny">Written for this restaurant from its reviews, story, style and the changes above. Nothing is sent: you review it and send it yourself.</p>`;
+    <button class="btn-build" id="draft-email">✉️ Draft an email for ${esc(b.name)} and open it in Gmail</button>
+    <p class="tiny">Written for this restaurant from its reviews, story, style and the changes above, then opened in a Gmail window with their address filled in. Nothing is sent until you press Send in Gmail.</p>`;
   const warn = [e.note && `<div class="note warn">${esc(e.note)}</div>`,
     e.missing_profile?.length && `<div class="note warn">Add ${esc(e.missing_profile.join(", "))} in <a href="#" data-goto="settings">Settings</a>, then redraft.</div>`,
     !e.to && `<div class="note">No email address found for them. Use their contact form, Instagram DMs or call, or paste the address once you have it.</div>`].filter(Boolean).join("");
@@ -712,8 +741,10 @@ function emailBox(b) {
       <label>Subject <input id="em-subject" value="${esc(e.subject)}"></label>
       <textarea id="em-body" rows="16">${esc(e.body)}</textarea>
       ${e.tailoring?.length ? `<p class="tiny">Tailored with: ${e.tailoring.map(esc).join(" · ")}</p>` : ""}
+      ${e.status === "draft" && S.gmailOpened === b.slug ? `<div class="note">Sent it from Gmail? <button class="btn-mini main" id="em-sent">Mark as sent</button></div>` : ""}
       <div class="email-btns">
-        <button class="btn-mini main" id="em-save">Save edits</button>
+        <button class="btn-mini main" id="em-gmail">Review &amp; send in Gmail ↗</button>
+        <button class="btn-mini" id="em-save">Save edits</button>
         <button class="btn-mini" id="em-copy">Copy</button>
         <a class="btn-mini" id="em-open" href="#">Open in Mail ↗</a>
         <button class="btn-mini" id="em-redraft">Redraft</button>
@@ -725,19 +756,30 @@ function emailBox(b) {
 }
 function wireEmail(k) {
   const b = S.builds[k]; if (!b) return;
-  const draft = async () => {
+  const draft = async (toGmail) => {
+    const w = toGmail ? gmailTab() : null;
     S.drafting = b.slug; refreshEmail(k);
-    try { b.email = await api("/api/email", { scan_id: S.scanId, slug: b.slug }); toast("Email drafted"); }
-    catch (err) { toast(err.message, true); }
+    try {
+      b.email = await api("/api/email", { scan_id: S.scanId, slug: b.slug });
+      if (!toGmail) toast("Email drafted");
+      else if (sendInGmail(w, b.email, b.name)) { S.gmailOpened = b.slug; toast("Drafted and opened in Gmail: review it and press Send"); }
+      else toast(`Drafted, but no email address was found for ${b.name}: add it in the To box, then Review & send in Gmail`, true);
+    } catch (err) { w?.close(); toast(err.message, true); }
     S.drafting = null; refreshEmail(k);
   };
-  const save = async (status) => {
+  const save = async (status, quiet) => {
     try { b.email = await api("/api/email/save", { scan_id: S.scanId, slug: b.slug, subject: $("#em-subject").value,
-      body: $("#em-body").value, status: status || $("#em-status").value }); b.email.to = $("#em-to").value; toast("Saved"); }
+      body: $("#em-body").value, to: $("#em-to").value, status: status || $("#em-status").value }); if (!quiet) toast("Saved"); }
     catch (err) { toast(err.message, true); }
   };
-  $("#draft-email")?.addEventListener("click", draft);
-  $("#em-redraft")?.addEventListener("click", () => { if (confirm("Replace this draft with a new one? Your edits will be lost.")) draft(); });
+  $("#draft-email")?.addEventListener("click", () => draft(true));
+  $("#em-gmail")?.addEventListener("click", () => {
+    const e = { to: $("#em-to").value.trim(), subject: $("#em-subject").value, body: $("#em-body").value };
+    if (!sendInGmail(null, e, b.name)) return;
+    S.gmailOpened = b.slug; save(null, true).then(() => refreshEmail(k));
+  });
+  $("#em-sent")?.addEventListener("click", async () => { await save("sent", true); S.gmailOpened = null; toast("Marked as sent. The Planner will remind you to follow up in 5 days"); refreshEmail(k); });
+  $("#em-redraft")?.addEventListener("click", () => { if (confirm("Replace this draft with a new one? Your edits will be lost.")) draft(false); });
   $("#em-save")?.addEventListener("click", () => save());
   $("#em-meet")?.addEventListener("click", async () => {
     await bookMeeting({ scan_id: S.scanId, slug: b.slug, key: k, name: b.name });

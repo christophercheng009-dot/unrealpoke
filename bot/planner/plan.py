@@ -82,7 +82,8 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
             counts["drafted" if s == "draft" else s] = counts.get("drafted" if s == "draft" else s, 0) + 1
             if s == "draft":
                 tasks.append({**base, "kind": "send", "rank": 80, "title": f"Send the email to {r['name']}",
-                              "why": "Drafted and waiting for you" + ("" if e.get("to") else " (find their email or contact form)")})
+                              "why": "Drafted and waiting for you" + ("" if e.get("to") else " (find their email or contact form)"),
+                              "email": {k: e.get(k, "") for k in ("to", "subject", "body")}})
             elif s == "sent":
                 sent = _status_time(e, "sent") or _when(e.get("edited", ""))
                 days = (now - sent).days if sent else 0

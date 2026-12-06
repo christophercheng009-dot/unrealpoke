@@ -73,7 +73,8 @@ and Your HQ (today's plan and The Scout City Daily).
 - Don't use the Yelp API (too expensive). Don't use Google Custom Search (closed to new customers).
 - Never commit keys. Keys live only in `.env` (gitignored): `GOOGLE_PLACES_API_KEY`, `BRAVE_SEARCH_API_KEY`,
   `ANTHROPIC_API_KEY`.
-- Never send email automatically. Drafts only; the owner sends.
+- Never send email automatically. Drafts only; the owner sends. "Review & send in Gmail" opens a filled-in Gmail
+  compose window (their address, subject, body; the owner's Gmail account from SCOUT_FROM_EMAIL) and the owner presses Send.
 
 ## Working on the code
 - Python 3 with requests, BeautifulSoup/lxml, Jinja2, Pillow, Playwright, anthropic (`requirements.txt`, `.venv/`).
