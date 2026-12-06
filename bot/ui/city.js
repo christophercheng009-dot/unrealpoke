@@ -191,7 +191,11 @@ function drawState() {
   const c = S.city;
   c.agents.forEach(a => { const el = $(`#b-${a.id}`); if (el) el.setAttribute("class", `bld ${a.state}${S.open === a.id ? " sel" : ""}`); });
   const boss = $("#b-boss"); if (boss) boss.setAttribute("class", `bld ${c.tasks.some(t => ["prep", "reply"].includes(t.kind)) ? "waiting" : "idle"}${S.open === "boss" ? " sel" : ""}`);
-  $("#pipe").innerHTML = c.pipeline.filter(s => s.stage !== "not_interested").map((s, i) => `${i ? '<div class="arrow">›</div>' : ""}<div><b>${s.count}</b>${esc(s.label)}</div>`).join("");
+  $("#pipe").innerHTML = c.pipeline.filter(s => s.stage !== "not_interested").map((s, i) => {
+    const [n, label, tip] = s.stage === "built" ? [c.built_total ?? s.count, "Sites built", "Every site we've built: links, scores and changes"]
+      : [s.count, s.label, STAGE_TIP[s.stage] || ""];
+    return `${i ? '<div class="arrow">›</div>' : ""}<button class="chip${S.stage === s.stage ? " on" : ""}" data-stage="${s.stage}" title="${esc(tip)}"><b>${n}</b>${esc(label)}</button>`;
+  }).join("");
   $("#feed").innerHTML = c.activity.slice(0, 30).map(e => `<li><i style="background:${C[e.agent] || "#888"}">${ICON[e.agent] || "•"}</i>
     <div>${esc(e.text)}<small>${ago(e.at)}</small></div></li>`).join("") || `<li><i style="background:${C.manager}">◆</i><div>Quiet so far. Things the bots do show up here.<small>now</small></div></li>`;
   $("#due").hidden = !c.meeting_due || !!$("#meeting:not([hidden])");
@@ -480,6 +484,148 @@ $("#btn-meet").addEventListener("click", () => startMeeting("weekly"));
 $("#due-go").addEventListener("click", () => startMeeting("weekly"));
 $("#btn-plan").addEventListener("click", () => openOffice("boss"));
 window.addEventListener("resize", drawBubbles);
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#meeting").hidden) $("#meeting").hidden = true; else { $("#office").hidden = true; S.open = null; } } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#stage").hidden) closeStage(); else if (!$("#meeting").hidden) $("#meeting").hidden = true; else { $("#office").hidden = true; S.open = null; } } });
+
+/* ------------------------------------------------------------ pipeline bubbles: click to see what's behind them */
+const STAGE_TIP = { found: "Best leads without a site from us yet", drafted: "Emails written and waiting for you to send",
+  sent: "Emails you've sent, waiting on a reply", replied: "Restaurants that wrote back", meeting: "Calls booked", won: "Customers" };
+const STAGE_HEAD = {
+  found: ["Strong leads", "The best restaurants we found that don't have a site from us yet, best first. Build one to start."],
+  built: ["Sites built", "Every site we've built: open it, read the change report, and see the scores and what's still to do."],
+  drafted: ["Emails drafted", "Read each email, tweak it if you like, then open it in Gmail with everything filled in. You press Send."],
+  sent: ["Emailed", "Sent and waiting on a reply. Gmail is checked every 10 minutes; a reply moves them to Replied."],
+  replied: ["Replied", "Restaurants that wrote back. Answers are drafted in Today's plan."],
+  meeting: ["Meetings", "Google Meet calls booked with restaurants."],
+  won: ["Won", "Restaurants that said yes."],
+};
+function gmailUrl(to, subject, body, me) {
+  const q = new URLSearchParams({ view: "cm", fs: "1", to: to || "", su: subject || "", body: body || "" });
+  if (/@/.test(me || "")) q.set("authuser", me);
+  return "https://mail.google.com/mail/?" + q.toString();
+}
+const when = iso => iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+const scoreCls = n => n >= 85 ? "ok" : n >= 70 ? "warn" : "bad";
+function siteLinks(i) {
+  return `<div class="links">
+    <a class="btn sm" href="${esc(i.site_url)}" target="_blank" rel="noopener">View the site ↗</a>
+    <a class="btn sm ghost" href="${esc(i.report_url)}" target="_blank" rel="noopener">Change report ↗</a>
+    ${i.preview_link ? `<a class="btn sm ghost" href="${esc(i.preview_link)}" target="_blank" rel="noopener">Public preview ↗</a>` : ""}
+    ${i.old_url ? `<a class="btn sm ghost" href="${esc(i.old_url)}" target="_blank" rel="noopener">Their current site ↗</a>` : ""}
+  </div>`;
+}
+function scores(i) {
+  const before = i.old_status === "has_site" || i.old_score ? `<span class="sc ${scoreCls(i.old_score)}">${i.old_score}</span>` : `<span class="sc none">no site</span>`;
+  return `<div class="scores" title="Our 23-point checklist, out of 100">${before}<span class="to">→</span><span class="sc ${scoreCls(i.new_score)}">${i.new_score}</span><small>/100</small></div>`;
+}
+const STAGE_NAME = { built: "No email yet", drafted: "Email drafted", sent: "Emailed", replied: "Replied", meeting: "Meeting", won: "Won", not_interested: "Not interested" };
+function emailLine(i) {
+  const e = i.email; if (!e) return `<p class="muted">No email yet.</p>`;
+  const r = (e.replies || []).slice(-1)[0];
+  return `<p class="muted">${e.status === "draft" ? "Drafted" : "Sent"} to <b>${esc(e.to || "no address yet")}</b>: “${esc(e.subject || "")}”${e.bounced ? ` · <span class="bad">bounced</span>` : ""}</p>
+    ${r ? `<blockquote>${esc(r.summary || r.text || "").slice(0, 400)}<small>${when(r.at)}${r.handled ? " · answered" : " · waiting for your answer"}</small></blockquote>` : ""}
+    ${e.meeting?.when ? `<p class="muted">📅 ${when(e.meeting.when)}${e.meeting.needs_confirm ? " · needs your confirmation" : ""}${e.meeting.meet ? ` · <a href="${esc(e.meeting.meet)}" target="_blank" rel="noopener">Meet link ↗</a>` : ""}</p>` : ""}`;
+}
+function builtCard(i, n) {
+  const ch = i.changes || [], todo = i.todo || [], fail = i.checks_failed || [];
+  return `<article class="lead-card" data-n="${n}">
+    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · built ${when(i.built)} · ${esc(i.layout)} layout${i.theme ? `, ${esc(i.theme)} colors` : ""}</small></div>
+      ${scores(i)}<span class="pill s-${i.stage}">${STAGE_NAME[i.stage] || i.stage}</span></header>
+    ${siteLinks(i)}
+    <details ${n === 0 ? "open" : ""}><summary>What we changed (${ch.length})</summary>
+      <ol class="changes">${ch.map(c => `<li><b>${esc(c.title || c.change)}</b>${c.title && c.change ? ` ${esc(c.change)}` : ""}<small>${esc(c.why)}</small></li>`).join("")}</ol></details>
+    ${todo.length ? `<details><summary>Still to do (${todo.length})</summary><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
+    ${fail.length ? `<details><summary>Checks not passing yet (${fail.length} of ${i.checks_total})</summary><ul class="todo">${fail.map(f => `<li><b>${esc(f.title)}</b> <span class="muted">${esc(f.status)}</span>${f.missing ? `: ${esc(f.missing)}` : ""}</li>`).join("")}</ul></details>` : ""}
+    <div class="em">${emailLine(i)}${i.email ? (i.stage === "drafted" ? `<button class="btn sm" data-goto="drafted">Review the email</button>` : "")
+      : `<button class="btn sm main" data-draft="${n}">✎ Draft the email</button>`}</div>
+  </article>`;
+}
+function draftCard(i, n) {
+  const e = i.email;
+  return `<article class="lead-card" data-n="${n}">
+    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · drafted ${when(e.edited || i.built)}</small></div>${scores(i)}</header>
+    ${siteLinks(i)}
+    ${e.preview ? "" : i.preview_link ? "" : `<p class="muted tiny">No public preview link in this email (previews aren't set up).</p>`}
+    <label>To<input class="f-to" value="${esc(e.to || "")}" placeholder="their email address"></label>
+    <label>Subject<input class="f-su" value="${esc(e.subject || "")}"></label>
+    <label>Email<textarea class="f-body" rows="12">${esc(e.body || "")}</textarea></label>
+    <div class="links">
+      <button class="btn sm main" data-gmail="${n}">Review &amp; send in Gmail ↗</button>
+      <button class="btn sm" data-save="${n}">Save changes</button>
+      <span class="sent-q" hidden>Sent it? <button class="btn sm ok" data-sent="${n}">Yes, mark as sent</button></span>
+    </div>
+  </article>`;
+}
+function leadCard(i, n) {
+  return `<article class="lead-card slim" data-n="${n}">
+    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · ${esc(i.address)}${i.phone ? ` · ${esc(i.phone)}` : ""}</small></div>
+      <span class="sc ${scoreCls(100 - i.opportunity)}" title="Opportunity: how much they'd gain">${i.opportunity}</span></header>
+    <p class="muted">${esc(i.missing.join(" · ") || i.site_status)}</p>
+    <div class="links">${i.website ? `<a class="btn sm ghost" href="${esc(i.website)}" target="_blank" rel="noopener">Their site ↗</a>` : ""}
+      <button class="btn sm main" data-build="${n}">▲ Build their site</button></div>
+  </article>`;
+}
+function laterCard(i, n) {
+  return `<article class="lead-card" data-n="${n}">
+    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)}</small></div>${scores(i)}<span class="pill s-${i.stage}">${STAGE_NAME[i.stage] || i.stage}</span></header>
+    ${siteLinks(i)}<div class="em">${emailLine(i)}</div>
+  </article>`;
+}
+async function openStage(stage) {
+  S.stage = stage; drawState();
+  const [t, sub] = STAGE_HEAD[stage] || [stage, ""];
+  $("#stage-head").innerHTML = `<h2>${esc(t)}</h2><p>${esc(sub)}</p>`;
+  $("#stage-list").innerHTML = `<div class="empty">Loading…</div>`;
+  $("#stage").hidden = false;
+  let d;
+  try { d = await api(`/api/city/stage?stage=${encodeURIComponent(stage)}`); } catch (e) { $("#stage-list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (S.stage !== stage) return;
+  S.stageData = d;
+  $("#stage-head").innerHTML = `<h2>${esc(t)} <span class="count">${d.total}</span></h2><p>${esc(sub)}</p>
+    ${d.total > d.items.length ? `<p class="muted">Showing the first ${d.items.length}.</p>` : ""}`;
+  const card = stage === "built" ? builtCard : stage === "drafted" ? draftCard : stage === "found" ? leadCard : laterCard;
+  $("#stage-list").innerHTML = d.items.map(card).join("") || `<div class="empty">Nothing here yet.</div>`;
+}
+function closeStage() { $("#stage").hidden = true; S.stage = null; drawState(); }
+function draftFields(n) {
+  const el = $(`#stage-list [data-n="${n}"]`);
+  return { to: el.querySelector(".f-to").value.trim(), subject: el.querySelector(".f-su").value, body: el.querySelector(".f-body").value, el };
+}
+async function saveDraft(n, status) {
+  const i = S.stageData.items[n], f = draftFields(n);
+  return api("/api/email/save", { scan_id: i.scan_id, slug: i.slug, to: f.to, subject: f.subject, body: f.body, ...(status ? { status } : {}) });
+}
+$("#pipe").addEventListener("click", e => { const b = e.target.closest("[data-stage]"); if (b) openStage(b.dataset.stage); });
+$("#stage-x").addEventListener("click", closeStage);
+$("#stage").addEventListener("click", async e => {
+  if (e.target.id === "stage") return closeStage();
+  const t = e.target.closest("button"); if (!t) return;
+  const items = S.stageData?.items || [];
+  if (t.dataset.goto) return openStage(t.dataset.goto);
+  if (t.dataset.gmail !== undefined) {
+    const n = +t.dataset.gmail, f = draftFields(n);
+    if (!f.to) return toast(`No email address for ${items[n].name}: add one in the To box, or use their contact form`, true);
+    window.open(gmailUrl(f.to, f.subject, f.body, S.stageData.from_email), "_blank");   // opened during the click so it isn't blocked
+    saveDraft(n).catch(() => {});
+    f.el.querySelector(".sent-q").hidden = false;
+    return toast("Opened in Gmail: press Send there. Nothing is sent from here.");
+  }
+  if (t.dataset.save !== undefined) {
+    try { await saveDraft(+t.dataset.save); toast("Saved"); } catch (err) { toast(err.message, true); } return;
+  }
+  if (t.dataset.sent !== undefined) {
+    const n = +t.dataset.sent;
+    try { await saveDraft(n, "sent"); toast(`${items[n].name} marked as sent`); draftFields(n).el.remove(); refresh(); } catch (err) { toast(err.message, true); } return;
+  }
+  if (t.dataset.draft !== undefined) {
+    const i = items[+t.dataset.draft]; t.disabled = true; t.textContent = "Writer is drafting…";
+    try { await api("/api/email", { scan_id: i.scan_id, slug: i.slug }); toast(`Email drafted for ${i.name}`); refresh(); openStage("drafted"); }
+    catch (err) { toast(err.message, true); t.disabled = false; t.textContent = "✎ Draft the email"; } return;
+  }
+  if (t.dataset.build !== undefined) {
+    const i = items[+t.dataset.build]; t.disabled = true;
+    try { await api("/api/build", { scan_id: i.scan_id, keys: [i.key] }); t.textContent = "Building… (watch the Design Studio)"; toast(`Builder started on ${i.name}`); }
+    catch (err) { toast(err.message, true); t.disabled = false; } return;
+  }
+});
 
 (async function boot() { await refresh(); setInterval(refresh, 4000); })();

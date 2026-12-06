@@ -49,6 +49,7 @@ def scans() -> list[Path]:
 def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
     now = now or dt.datetime.now()
     tasks, meetings, counts = [], [], {k: 0 for k, _ in STAGES}
+    built_total = 0
     for d in scans():
         try:
             data = drop_franchises(json.loads((d / "leads.json").read_text()))
@@ -63,6 +64,8 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
             if (status.get(k) or {}).get("status") in ("skip", "not_interested"):
                 continue
             b = builds.get(k)
+            if b:
+                built_total += 1
             e = (b or {}).get("email")
             base = {"scan_id": d.name, "scan": label, "key": k, "name": r["name"], "slug": (b or {}).get("slug") or site_slug(a),
                     "opportunity": a.get("opportunity", 0)}
@@ -123,8 +126,88 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
     tasks = [t for t in tasks if t["kind"] != "build"] + builds_todo
     tasks.sort(key=lambda t: -t["rank"])
     meetings.sort(key=lambda m: m.get("when", ""))
-    return {"tasks": tasks, "meetings": meetings, "pipeline": [{"stage": k, "label": l, "count": counts.get(k, 0)} for k, l in STAGES],
+    return {"tasks": tasks, "meetings": meetings, "built_total": built_total,
+            "pipeline": [{"stage": k, "label": l, "count": counts.get(k, 0)} for k, l in STAGES],
             "follow_up_days": FOLLOW_UP_DAYS}
+
+
+def stage_of(b: dict | None) -> str:
+    if not b:
+        return "found"
+    e = b.get("email")
+    if not e:
+        return "built"
+    s = e.get("status", "draft")
+    return "drafted" if s == "draft" else s
+
+
+def stage_items(stage: str, limit: int = 60) -> dict:
+    """The leads behind one pipeline bubble, with what the boss needs to act on them.
+    'built' lists every site built (whatever happened after), since that's the page of all our sites."""
+    if stage not in {k for k, _ in STAGES}:
+        raise ValueError("Unknown stage")
+    from mailer import publish
+    items = []
+    for d in scans():
+        try:
+            data = drop_franchises(json.loads((d / "leads.json").read_text()))
+        except (json.JSONDecodeError, OSError):
+            continue
+        st_file = d / "status.json"
+        status = json.loads(st_file.read_text()) if st_file.exists() else {}
+        builds = list_builds(d.name)
+        label = (data.get("meta") or {}).get("location") or d.name
+        for a in data.get("results", []):
+            k, r = lead_key(a), a["restaurant"]
+            b = builds.get(k)
+            st = (status.get(k) or {}).get("status")
+            here = stage_of(b)
+            if st == "not_interested" or ((b or {}).get("email") or {}).get("status") == "not_interested":
+                here = "not_interested"
+            elif st == "skip":
+                continue
+            if stage == "found":
+                if b or here != "found" or a.get("opportunity", 0) < 60 or a.get("site_status") not in NO_SITE + ("has_site",):
+                    continue
+            elif stage == "built":
+                if not b:
+                    continue
+            elif here != stage:
+                continue
+            item = {"scan_id": d.name, "scan": label, "key": k, "name": r["name"], "stage": here,
+                    "address": r.get("address", ""), "phone": r.get("phone", ""), "website": r.get("website", ""),
+                    "opportunity": a.get("opportunity", 0), "site_status": a.get("site_status", ""),
+                    "missing": (a.get("missing") or [])[:4]}
+            if b:
+                slug = b["slug"]
+                base_url = f"/reports/{d.name}/sites/{slug}"
+                checks = b["new"].get("checks") or []
+                item.update({
+                    "slug": slug, "built": b.get("built", ""), "layout": b.get("layout", ""),
+                    "theme": (b.get("theme") or {}).get("name", ""),
+                    "old_score": b["old"].get("score", 0), "old_status": b["old"].get("status", ""), "old_url": b["old"].get("url", ""),
+                    "new_score": b["new"].get("score", 0),
+                    "site_url": f"{base_url}/index.html", "report_url": f"{base_url}/report.html",
+                    "preview_link": publish.link_for(d.name, slug),
+                    "changes": [{x: c.get(x, "") for x in ("title", "change", "why", "severity")} for c in b.get("changes") or []],
+                    "todo": b.get("todo") or [],
+                    "checks_failed": [{"title": c.get("title", ""), "status": c.get("status", ""), "missing": c.get("missing", "")}
+                                      for c in checks if c.get("status") not in ("pass", "n/a", "na", "skip")][:12],
+                    "checks_total": len(checks),
+                })
+                e = b.get("email")
+                if e:
+                    item["email"] = {x: e.get(x) for x in ("to", "subject", "body", "status", "edited", "preview", "bounced",
+                                                            "meeting", "do_not_contact")}
+                    item["email"]["replies"] = [{x: y.get(x, "") for x in ("at", "summary", "kind", "text", "handled")}
+                                                for y in e.get("replies") or []]
+            items.append(item)
+    if stage == "found":
+        items.sort(key=lambda i: -i["opportunity"])
+    else:
+        items.sort(key=lambda i: i.get("built", ""), reverse=True)
+    return {"stage": stage, "label": dict(STAGES)[stage], "items": items[:limit], "total": len(items),
+            "from_email": os.environ.get("SCOUT_FROM_EMAIL", "")}
 
 
 def follow_up(b: dict, e: dict) -> dict:

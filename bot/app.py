@@ -187,7 +187,7 @@ def city_state() -> dict:
     return {"agents": agents.status(live, p, m), "busy": sorted(chat.BUSY), "metrics": m, "quality": q,
             "ideas": sorted(ideas, key=lambda i: ({"proposed": 0, "approved": 1, "done": 2, "rejected": 3}.get(i["status"], 4), i.get("proposed", "")), reverse=False),
             "meetings": [{k: v for k, v in x.items() if k != "metrics"} for x in meeting.meetings(10)],
-            "activity": activity.recent(50), "pipeline": p["pipeline"], "tasks": p["tasks"][:12], "task_count": len(p["tasks"]),
+            "activity": activity.recent(50), "pipeline": p["pipeline"], "built_total": p.get("built_total", 0), "tasks": p["tasks"][:12], "task_count": len(p["tasks"]),
             "meeting_due": not last or (_dt.datetime.now() - last).days >= 7,
             "has_claude": bool(os.environ.get("ANTHROPIC_API_KEY")), "memos": memos.all_memos()[:30]}
 
@@ -354,6 +354,13 @@ class Handler(BaseHTTPRequestHandler):
                                       "<p><a href='/'>Back to the app</a></p>")
             if p == "/api/city":
                 return self.send_json(city_state())
+            if p == "/api/city/stage":   # the leads behind one pipeline bubble
+                from planner import plan as pl
+                load_env(override=True)
+                try:
+                    return self.send_json(pl.stage_items(q.get("stage", "")))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
             if p == "/api/city/daily":
                 import datetime as _dt
                 from team import reports
