@@ -12,7 +12,7 @@ AGENTS = [
     {"id": "writer", "name": "Writer", "role": "Email drafter", "color": "#34d399", "icon": "✎", "building": "Post Office",
      "about": "Writes a tailored outreach email per site, following the playbook."},
     {"id": "planner", "name": "Planner", "role": "Planner & meetings", "color": "#f472b6", "icon": "◷", "building": "Clock Tower",
-     "about": "Plans each day, tracks the pipeline, follow-ups and Zoom meetings."},
+     "about": "Plans each day, tracks the pipeline, follow-ups and Google Meet calls."},
 ]
 BY_ID = {a["id"]: a for a in AGENTS}
 

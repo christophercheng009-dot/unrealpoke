@@ -338,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "No meeting booked for this restaurant"}, 404)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/calendar; charset=utf-8")
-                self.send_header("Content-Disposition", f'attachment; filename="zoom-{slug}.ics"')
+                self.send_header("Content-Disposition", f'attachment; filename="meeting-{slug}.ics"')
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -354,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                                 ("from_business", "SCOUT_FROM_BUSINESS"), ("from_email", "SCOUT_FROM_EMAIL"),
                                 ("from_phone", "SCOUT_FROM_PHONE"), ("from_address", "SCOUT_FROM_ADDRESS"),
                                 ("calendar", "SCOUT_CALENDAR_URL"), ("preview_base", "SCOUT_PREVIEW_BASE"),
-                                ("zoom", "SCOUT_ZOOM_URL"))},
+                                ("meet", "SCOUT_MEET_URL"))} | {"meet": os.environ.get("SCOUT_MEET_URL") or os.environ.get("SCOUT_ZOOM_URL", "")},
                     "has_brave": bool(os.environ.get("BRAVE_SEARCH_API_KEY")),
                     "brave_hint": (os.environ.get("BRAVE_SEARCH_API_KEY") or "")[-4:],
                     "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
@@ -450,7 +450,7 @@ class Handler(BaseHTTPRequestHandler):
             for k, env in (("from_name", "SCOUT_FROM_NAME"), ("from_business", "SCOUT_FROM_BUSINESS"),
                            ("from_email", "SCOUT_FROM_EMAIL"), ("from_phone", "SCOUT_FROM_PHONE"),
                            ("from_address", "SCOUT_FROM_ADDRESS"), ("calendar", "SCOUT_CALENDAR_URL"),
-                           ("preview_base", "SCOUT_PREVIEW_BASE"), ("zoom", "SCOUT_ZOOM_URL")):
+                           ("preview_base", "SCOUT_PREVIEW_BASE"), ("meet", "SCOUT_MEET_URL")):
                 if k in b:
                     vals[env] = " ".join(str(b[k] or "").split())[:300]
             if b.get("anthropic_key"):

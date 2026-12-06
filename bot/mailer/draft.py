@@ -103,7 +103,7 @@ def facts_for(b: dict, prof: dict) -> dict:
         "site_design": {"layout": b.get("layout", ""), "why": b.get("layout_why", ""),
                         "colors_from": (b.get("theme") or {}).get("palette_from", ""), "dark": (b.get("theme") or {}).get("dark")},
         "tone": VOICE.get(b.get("layout", ""), VOICE["bold"]),
-        "preview_link": preview_link(b, prof), "zoom_booking_link": prof.get("calendar", ""),
+        "preview_link": preview_link(b, prof), "booking_link": prof.get("calendar", ""),
         "sender_name": prof.get("name", ""), "sender_business": prof.get("business", ""),
     }
 
@@ -119,13 +119,17 @@ def footer(prof: dict) -> str:
 
 def ask_line(prof: dict) -> str:
     cal = prof.get("calendar")
-    return ("Would you be open to a quick 15-minute Zoom this week so I can walk you through it?"
-            + (f" You can pick a time here: {cal}" if cal else " Just reply with a time that works."))
+    return ("Would you be open to a quick 15-minute Google Meet this week so I can walk you through it? "
+            "A phone call works too if that's easier." + (f" You can pick a time here: {cal}" if cal else " Just reply with a time that works."))
+
+
+# The call ask counts if it names Google Meet, a video call or a quick call (older drafts said Zoom).
+ASK_RX = re.compile(r"google meet|\bmeet\b.{0,20}(call|link)|video call|quick (phone )?call|\bzoom\b", re.I)
 
 
 def finish(body: str, prof: dict) -> str:
     body = body.strip()
-    if "zoom" not in body.lower():
+    if not ASK_RX.search(body):
         body += "\n\n" + ask_line(prof)
     return body + "\n" + footer(prof)
 
@@ -253,7 +257,7 @@ def claude_email(b: dict, prof: dict) -> dict:
               "that matter most for this kind of place (e.g. booking for an omakase counter, ordering for a noodle shop, "
               "photos for a bakery). Use only facts in the JSON; never invent dishes, numbers or history. If "
               "preview_link is empty, offer to show the preview on the call instead of linking it. End the body "
-              "with the Zoom ask (include zoom_booking_link if given) and a sign-off line like 'Thanks,'. Don't add a "
+              "with the ask: a 15-minute Google Meet to walk them through the preview, or a phone call if that's easier for them (include booking_link if given) and a sign-off line like 'Thanks,'. Don't add a "
               "signature, address or opt-out line: those are appended automatically.")
     resp = client.beta.messages.create(
         model=MODEL, max_tokens=4000,
@@ -305,7 +309,7 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
     if out is None:
         out = template_email(b, prof)
     missing = [label for k, label in (("name", "your name"), ("address", "your mailing address"),
-                                      ("calendar", "a Zoom booking link")) if not prof.get(k)]
+                                      ("calendar", "a booking link (Google Calendar booking page or Calendly)")) if not prof.get(k)]
     rec = {"to": to_address(b), "subject": out["subject"], "body": out["body"], "how": out["how"],
            "tailoring": out.get("tailoring", []), "note": note, "missing_profile": missing,
            "drafted": dt.datetime.now().isoformat(timespec="seconds"), "status": "draft",

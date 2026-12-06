@@ -105,7 +105,7 @@ def _claude_meeting(kind: str, topic: str, m: dict, open_ideas: list[dict]) -> d
     roster = "\n".join(f"- {a['id']} ({a['name']}, {a['role']}): {a['about']}" for a in AGENTS)
     system = (
         "You are running a meeting of the bots that make up Restaurant Scout, a one-person business that finds independent "
-        "restaurants with weak websites, builds them a better site, emails them and books Zoom calls to sell it.\n\n"
+        "restaurants with weak websites, builds them a better site, emails them and books 15-minute Google Meet calls to sell it.\n\n"
         f"The team:\n{roster}\n\n"
         "Write the meeting as a short, natural discussion (10 to 16 turns). The manager chairs: opens, keeps it on track, holds the others to a quality bar, and closes by summarizing for the boss (the owner). Each bot reports "
         "on its own numbers, says honestly what isn't working, and reacts to the others. They should disagree when the "

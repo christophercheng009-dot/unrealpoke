@@ -36,7 +36,7 @@ FOCUS = {
     "builder": "You build restaurant sites: matching their colors, logo and photos, picking a layout per kind of place, keeping "
                "a real site's palette on reworks. You can propose builds.",
     "writer": "You write outreach emails tailored to each restaurant following the playbook. You can propose drafting emails.",
-    "planner": "You plan the boss's day, track the pipeline, follow-ups and Zoom meetings. You can propose booking meetings.",
+    "planner": "You plan the boss's day, track the pipeline, follow-ups and Google Meet calls. You can propose booking meetings.",
 }
 
 
@@ -286,7 +286,7 @@ def ask(agent: str, text: str) -> dict:
     system = (
         f"You are {a['name']}, the {a['role']} bot in Restaurant Scout, shown as the {a['building']} in a little city of bots. "
         f"{FOCUS[agent]}\nThe person talking to you is the boss: the owner of this one-person business that finds independent "
-        f"restaurants with weak web presence, builds them better sites, emails them and sells the site on a Zoom call.\n\n"
+        f"restaurants with weak web presence, builds them better sites, emails them and sells the site on a 15-minute Google Meet or phone call.\n\n"
         f"The team:\n{roster}\n\n"
         "Talk like a sharp, friendly colleague: short, concrete, honest about problems. Use the tools for facts; never invent "
         "numbers, restaurants or results. To do anything (scan, build, draft, book, hold a meeting) use propose_action: the boss "

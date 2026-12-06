@@ -13,7 +13,7 @@ A local app (run `Restaurant Scout.command`, served by `app.py` on localhost) wi
    kept beside your edits). You review and send it yourself.
 4. **Planner** (`planner/`): the Plan tab. Today's to-dos across all scans (meetings to prep, replies, follow-ups due
    after 5 days, emails to send or draft, best leads to build), the pipeline counts, and meetings with a calendar
-   invite (.ics) carrying the Zoom link and prep notes. Restaurants book through the booking link in the email;
+   invite (.ics) carrying the Google Meet link and prep notes. Calls are 15-minute Google Meets (or a phone call if the owner prefers). Restaurants book through the booking link in the email;
    times agreed by reply are logged here. "Draft all emails" drafts one for every built site without one (drafts only).
 
 ## Scout City (`team/`, `/city`)
@@ -23,7 +23,7 @@ Manager (City Hall), Scout (Radar Tower), Builder (Design Studio), Writer (Post 
 and Your HQ (today's plan and The Scout City Daily).
 - `team/activity.py`: the live feed; every bot logs what it does to `reports/team/activity.jsonl`.
 - `team/metrics.py`: real numbers from scans, builds, emails, your edits and outcomes.
-- `team/quality.py`: the Manager's quality bar (emails: blanks, no opt-out, too long, price, hype, no Zoom ask,
+- `team/quality.py`: the Manager's quality bar (emails: blanks, no opt-out, too long, price, hype, no Google Meet/call ask,
   doesn't name the restaurant, near-duplicates; sites: below 85/100, barely better than the old site, no photos or
   reviews; blocked leads, overdue follow-ups). Grades each bot A–F.
 - `team/meeting.py`: meetings chaired by the Manager (Claude with a key, rule-based without). Proposals go to the

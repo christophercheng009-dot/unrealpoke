@@ -4,10 +4,10 @@
     drafted emails to send, built sites still needing an email, and the best leads that don't have a site yet.
   - The pipeline: how many leads are at each step (found, built, emailed, replied, meeting, won).
   - Meetings: when you book one, it's saved with the email record and you get a calendar invite (.ics) with
-    your Zoom link and prep notes (their scores, the main changes, the price range from playbook.md).
+    your Google Meet link and prep notes (their scores, the main changes, the price range from playbook.md).
 
-The restaurant books a time itself through the booking link in the email (Calendly, Zoom Scheduler...),
-which creates the Zoom meeting. When they reply with a time instead, log it here."""
+The restaurant books a time itself through the booking link in the email (a Google Calendar booking page or Calendly),
+which creates the Google Meet. When they reply with a time instead, log it here."""
 from __future__ import annotations
 
 import datetime as dt
@@ -91,14 +91,14 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
                     tasks.append({**base, "kind": "follow_up", "rank": 85, "title": f"Follow up with {r['name']}",
                                   "why": f"Emailed {days} days ago, no reply yet", "follow_up": follow_up(b, e)})
             elif s == "replied":
-                tasks.append({**base, "kind": "reply", "rank": 95, "title": f"Answer {r['name']} and book the Zoom",
+                tasks.append({**base, "kind": "reply", "rank": 95, "title": f"Answer {r['name']} and book the call",
                               "why": "They replied"})
             elif s == "meeting" and e.get("meeting"):
                 m = e["meeting"]
                 when = _when(m.get("when", ""))
                 meetings.append({**base, **m, "past": bool(when and when < now)})
                 if when and now <= when <= now + dt.timedelta(days=1):
-                    tasks.append({**base, "kind": "prep", "rank": 100, "title": f"Zoom with {r['name']} at {when:%-I:%M %p}",
+                    tasks.append({**base, "kind": "prep", "rank": 100, "title": f"Google Meet with {r['name']} at {when:%-I:%M %p}",
                                   "why": "Open their change report and preview before the call"})
                 elif when and when < now and not m.get("outcome"):
                     tasks.append({**base, "kind": "outcome", "rank": 90, "title": f"How did the call with {r['name']} go?",
@@ -117,12 +117,17 @@ def follow_up(b: dict, e: dict) -> dict:
     first = e.get("body", "").split("\n\n")[0]
     sign = e.get("body", "").split("Thanks,", 1)[-1] if "Thanks," in e.get("body", "") else ""
     body = (f"{first}\n\nJust bumping this in case it got buried. I put together a preview of a new website for {name} "
-            f"and I'd love to show it to you; it only takes 15 minutes on Zoom. If now's not a good time, no worries "
+            f"and I'd love to show it to you; it only takes 15 minutes on Google Meet, or a quick phone call. If now's not a good time, no worries "
             f"at all.\n\nThanks,{sign}")
     return {"subject": "Re: " + e.get("subject", ""), "body": body}
 
 
 # ---------------------------------------------------------------- meetings
+def meet_url() -> str:
+    """Your Google Meet link (SCOUT_MEET_URL; older setups saved it as SCOUT_ZOOM_URL)."""
+    return (os.environ.get("SCOUT_MEET_URL") or os.environ.get("SCOUT_ZOOM_URL") or "").strip()
+
+
 def book(scan_id: str, slug: str, when: str, minutes: int = 20, notes: str = "") -> dict:
     from mailer.draft import site_dir
     f = site_dir(scan_id, slug) / "email.json"
@@ -130,11 +135,11 @@ def book(scan_id: str, slug: str, when: str, minutes: int = 20, notes: str = "")
     start = dt.datetime.fromisoformat(when)
     e["status"] = "meeting"
     e["meeting"] = {"when": start.isoformat(timespec="minutes"), "minutes": int(minutes), "notes": notes[:2000],
-                    "zoom": os.environ.get("SCOUT_ZOOM_URL", "").strip(), "uid": e.get("meeting", {}).get("uid") or uuid.uuid4().hex}
+                    "meet": meet_url(), "uid": e.get("meeting", {}).get("uid") or uuid.uuid4().hex}
     e.setdefault("history", []).append({"status": "meeting", "at": dt.datetime.now().isoformat(timespec="seconds")})
     f.write_text(json.dumps(e, indent=1), encoding="utf-8")
     from team.activity import log as feed
-    feed("planner", f"Booked a Zoom with {slug.rsplit('-', 1)[0].replace('-', ' ').title()} for {start:%a %b %-d, %-I:%M %p}", "done")
+    feed("planner", f"Booked a Google Meet with {slug.rsplit('-', 1)[0].replace('-', ' ').title()} for {start:%a %b %-d, %-I:%M %p}", "done")
     return e
 
 
@@ -167,7 +172,7 @@ def _ics_text(s: str) -> str:
 
 
 def ics(scan_id: str, slug: str) -> str:
-    """A calendar invite for the meeting, with the Zoom link and prep notes."""
+    """A calendar invite for the meeting, with the Google Meet link and prep notes."""
     from mailer.draft import site_dir
     d = site_dir(scan_id, slug)
     b = json.loads((d / "build.json").read_text())
@@ -189,10 +194,11 @@ def ics(scan_id: str, slug: str) -> str:
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Restaurant Scout//EN", "BEGIN:VEVENT",
              f"UID:{m['uid']}@restaurant-scout", f"DTSTAMP:{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}",
              f"DTSTART:{start:{fmt}}", f"DTEND:{end:{fmt}}",
-             f"SUMMARY:{_ics_text('Zoom: ' + b['name'] + ' website')}",
+             f"SUMMARY:{_ics_text('Google Meet: ' + b['name'] + ' website')}",
              f"DESCRIPTION:{_ics_text(chr(10).join(prep))}"]
-    if m.get("zoom"):
-        lines += [f"LOCATION:{_ics_text(m['zoom'])}", f"URL:{m['zoom']}"]
-    lines += ["BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Zoom in 30 minutes", "END:VALARM",
+    link = m.get("meet") or m.get("zoom")   # meetings booked before the switch saved a Zoom link
+    if link:
+        lines += [f"LOCATION:{_ics_text(link)}", f"URL:{link}"]
+    lines += ["BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Google Meet in 30 minutes", "END:VALARM",
               "END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(lines) + "\r\n"

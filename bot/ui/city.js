@@ -350,7 +350,7 @@ async function renderChat(scroll) {
 function actionCard(c) {
   const done = S.done.has(c.id);
   const what = c.kind === "scan" ? `Scan ${esc(c.location)} (${c.radius_mi} mi)` : c.kind === "meeting" ? `Team meeting${c.topic ? ": " + esc(c.topic) : ""}`
-    : c.kind === "book_meeting" ? `Book a ${c.minutes}-min Zoom with ${esc(c.items[0].name)} on ${new Date(c.when).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
+    : c.kind === "book_meeting" ? `Book a ${c.minutes}-min Google Meet with ${esc(c.items[0].name)} on ${new Date(c.when).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
     : `${c.kind === "build" ? "Build sites for" : "Draft emails for"} ${c.items.map(i => esc(i.name)).join(", ")}`;
   return `<div class="card-a${done ? " done" : ""}"><b>Needs your OK</b><div>${esc(c.summary)}</div><small style="color:var(--muted)">${what}</small>
     <div class="row">${done ? `<span class="tag">${S.done.has(c.id + ":no") ? "Declined" : "Approved ✓"}</span>` : `<button class="btn ok sm" data-act="${c.id}" data-yes="1">Approve</button><button class="btn no sm" data-act="${c.id}">Decline</button>`}</div></div>`;

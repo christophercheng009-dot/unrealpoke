@@ -33,7 +33,8 @@ Edit it freely: the next draft follows whatever it says.
   ("people on phones can tap to call you" beats "added tel: links"). Biggest money problems first:
   ordering or booking, phones, Google visibility.
 - **For a new site, list the 3–4 things it gives them.**
-- **One ask: a 15-minute Zoom** to walk them through the preview. Give the booking link if there is one.
+- **One ask: a 15-minute Google Meet** to walk them through the preview, or a quick phone call if that's easier for them
+  (many owners prefer a call between lunch and dinner). Give the booking link if there is one.
 - **No price in the first email.** Talk price on the call, once they've seen the preview.
 - Plain text, friendly, first person, from a local person, not a company. No hype words ("revolutionize",
   "skyrocket", "game-changer"), no ALL CAPS, no exclamation-mark pileups, no emoji.

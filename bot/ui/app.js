@@ -547,7 +547,7 @@ async function loadPlan() {
   const fmt = w => new Date(w).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const upcoming = P.meetings.filter(m => !m.outcome);
   $("#meetings").innerHTML = upcoming.length ? upcoming.map((m, i) => `
-    <div class="task${m.past ? " past" : ""}"><div class="ti">📅</div><div class="tb"><b>${esc(m.name)}</b><small>${fmt(m.when)} · ${m.minutes} min${m.zoom ? " · Zoom link set" : " · add your Zoom link in Settings"}${m.notes ? " · " + esc(m.notes) : ""}</small></div>
+    <div class="task${m.past ? " past" : ""}"><div class="ti">📅</div><div class="tb"><b>${esc(m.name)}</b><small>${fmt(m.when)} · ${m.minutes} min${(m.meet || m.zoom) ? " · Meet link set" : " · add your Google Meet link in Settings"}${m.notes ? " · " + esc(m.notes) : ""}</small></div>
       <div class="tbtns"><a class="btn-mini" href="/api/meeting.ics?scan_id=${encodeURIComponent(m.scan_id)}&slug=${encodeURIComponent(m.slug)}">Add to calendar</a>
       <a class="btn-mini" target="_blank" rel="noopener" href="/reports/${encodeURIComponent(m.scan_id)}/sites/${encodeURIComponent(m.slug)}/report.html">Prep notes ↗</a>
       <button class="btn-mini" data-out="${i}">Outcome</button></div></div>`).join("")
@@ -610,7 +610,7 @@ async function doTask(t) {
   return openLead(t);
 }
 async function bookMeeting(t) {
-  const when = prompt(`When is the Zoom with ${t.name}? (e.g. 2026-12-10 15:30)`);
+  const when = prompt(`When is the call with ${t.name}? (e.g. 2026-12-10 15:30)`);
   if (!when) return;
   const iso = when.trim().replace(" ", "T");
   const minutes = +(prompt("How long, in minutes?", "20") || 20);

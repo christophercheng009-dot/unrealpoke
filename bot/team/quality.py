@@ -42,8 +42,9 @@ def check_email(e: dict, b: dict) -> list[dict]:
         out.append(_flag("medium", "writer", f"{b['name']}: price in first email", "The playbook says to talk price on the call, not in the first email.", **t))
     if HYPE.search(main):
         out.append(_flag("medium", "writer", f"{b['name']}: hype words", f"Uses '{HYPE.search(main).group(0)}'; the playbook asks for plain, friendly wording.", **t))
-    if "zoom" not in main.lower():
-        out.append(_flag("medium", "writer", f"{b['name']}: no Zoom ask", "Every first email should end with the 15-minute Zoom ask.", **t))
+    from mailer.draft import ASK_RX
+    if not ASK_RX.search(main):
+        out.append(_flag("medium", "writer", f"{b['name']}: no call ask", "Every first email should end with the 15-minute Google Meet (or phone call) ask.", **t))
     if not e.get("to") and e.get("status", "draft") == "draft":
         out.append(_flag("low", "writer", f"{b['name']}: no address to send to", "Find their email, contact form or Instagram before sending.", **t))
     if b["name"].split()[0].lower() not in main.lower() and not re.search(r"[^\x00-\x7f]", b["name"]):
