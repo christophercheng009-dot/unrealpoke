@@ -534,7 +534,7 @@ function builtCard(i, n) {
     <details ${n === 0 ? "open" : ""}><summary>What we changed (${ch.length})</summary>
       <ol class="changes">${ch.map(c => `<li><b>${esc(c.title || c.change)}</b>${c.title && c.change ? ` ${esc(c.change)}` : ""}<small>${esc(c.why)}</small></li>`).join("")}</ol></details>
     ${todo.length ? `<details><summary>Still to do (${todo.length})</summary><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
-    ${fail.length ? `<details><summary>Checks not passing yet (${fail.length} of ${i.checks_total})</summary><ul class="todo">${fail.map(f => `<li><b>${esc(f.title)}</b> <span class="muted">${esc(f.status)}</span>${f.missing ? `: ${esc(f.missing)}` : ""}</li>`).join("")}</ul></details>` : ""}
+    ${fail.length ? `<details><summary>Checks not passing yet (${fail.length} of ${i.checks_total}${i.checks_manual ? `, plus ${i.checks_manual} to check by hand` : ""})</summary><ul class="todo">${fail.map(f => `<li><b>${esc(f.title)}</b> <span class="muted">${esc(f.status)}</span>${f.missing ? `: ${esc(f.missing)}` : ""}</li>`).join("")}</ul></details>` : ""}
     <div class="em">${emailLine(i)}${i.email ? (i.stage === "drafted" ? `<button class="btn sm" data-goto="drafted">Review the email</button>` : "")
       : `<button class="btn sm main" data-draft="${n}">✎ Draft the email</button>`}</div>
   </article>`;

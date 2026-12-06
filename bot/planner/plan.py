@@ -192,7 +192,8 @@ def stage_items(stage: str, limit: int = 60) -> dict:
                     "changes": [{x: c.get(x, "") for x in ("title", "change", "why", "severity")} for c in b.get("changes") or []],
                     "todo": b.get("todo") or [],
                     "checks_failed": [{"title": c.get("title", ""), "status": c.get("status", ""), "missing": c.get("missing", "")}
-                                      for c in checks if c.get("status") not in ("pass", "n/a", "na", "skip")][:12],
+                                      for c in checks if c.get("status") in ("fail", "warn")][:12],
+                    "checks_manual": sum(c.get("status") == "manual" for c in checks),
                     "checks_total": len(checks),
                 })
                 e = b.get("email")
