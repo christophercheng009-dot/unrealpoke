@@ -528,7 +528,7 @@ function emailLine(i) {
 function builtCard(i, n) {
   const ch = i.changes || [], todo = i.todo || [], fail = i.checks_failed || [];
   return `<article class="lead-card" data-n="${n}">
-    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · built ${when(i.built)} · ${esc(i.layout)} layout${i.theme ? `, ${esc(i.theme)} colors` : ""}</small></div>
+    <header><div><h3>${esc(i.name)}${marker(i)}</h3><small>${esc(i.scan)} · built ${when(i.built)} · ${esc(i.layout)} layout${i.theme ? `, ${esc(i.theme)} colors` : ""}</small></div>
       ${scores(i)}<span class="pill s-${i.stage}">${STAGE_NAME[i.stage] || i.stage}</span></header>
     ${siteLinks(i)}
     <details ${n === 0 ? "open" : ""}><summary>What we changed (${ch.length})</summary>
@@ -538,6 +538,10 @@ function builtCard(i, n) {
     <div class="em">${emailLine(i)}${i.email ? (i.stage === "drafted" ? `<button class="btn sm" data-goto="drafted">Review the email</button>` : "")
       : `<button class="btn sm main" data-draft="${n}">✎ Draft the email</button>`}</div>
   </article>`;
+}
+function marker(i) {
+  const e = i.email, m = e ? (e.contact_marker || (e.to ? "" : "No email found")) : (i.contact?.marker || "");
+  return m && !(e && e.status !== "draft") ? ` <span class="no-email">${esc(m)}</span>` : "";
 }
 function contactLine(i) {
   const e = i.email || {}, c = i.contact || {};
@@ -550,7 +554,7 @@ function contactLine(i) {
 function draftCard(i, n) {
   const e = i.email;
   return `<article class="lead-card" data-n="${n}">
-    <header><div><h3>${esc(i.name)}</h3><small>${esc(i.scan)} · drafted ${when(e.edited || i.built)}</small></div>${scores(i)}</header>
+    <header><div><h3>${esc(i.name)}${marker(i)}</h3><small>${esc(i.scan)} · drafted ${when(e.edited || i.built)}</small></div>${scores(i)}</header>
     ${siteLinks(i)}
     ${e.preview ? "" : i.preview_link ? "" : `<p class="muted tiny">No public preview link in this email (previews aren't set up).</p>`}
     <label>To<span class="to-row"><input class="f-to" value="${esc(e.to || "")}" placeholder="their email address">
@@ -629,6 +633,8 @@ $("#stage").addEventListener("click", async e => {
       i.contact = c; i.email.to = inp.value; i.email.to_source = c.email ? c.source : ""; i.email.to_confidence = c.confidence; i.email.contact_note = c.note;
       el.querySelector(".contact-note").innerHTML = contactLine(i);
       el.querySelector(".contact-note").classList.toggle("warn", !inp.value);
+      i.email.contact_marker = inp.value ? (c.confidence === "check" ? c.marker : "") : (c.marker || "No email found");
+      el.querySelector("h3").innerHTML = esc(i.name) + marker(i);
       toast(c.email ? `Found ${c.email}` : `No email found for ${i.name}`, !c.email);
     } catch (err) { toast(err.message, true); }
     t.disabled = false; t.textContent = "Search again"; return;

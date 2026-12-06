@@ -190,7 +190,10 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
         plain = re.sub(r"\s+", " ", re.sub(r"[^\x00-\x7f]+", " ", name)).strip(" .,-") or core
         words = [w for w in core.lower().split() if len(w) > 2]
         opened, seen_sites = 0, set()
-        for q in (f"{plain} {town} email", f"{plain} {town} contact"):
+        # the last two read what the search engine shows of their Instagram / Yelp pages (bios often list an email);
+        # those sites themselves are never opened
+        for q in (f"{plain} {town} email", f"{plain} {town} contact", f"site:instagram.com {plain} {town}",
+                  f"site:yelp.com {plain} {town}"):
             checked.append(f"web search: {q}")
             for x in brave_search(q, key):
                 u = x.get("url", "")
@@ -231,7 +234,15 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
         ways = [w for w in ways if w]
         note = "No email found" + (f" (checked {', '.join(checked[:4])})" if checked else "") + \
                (". Only a phone number: " if phone and len(ways) == 1 else ". Instead: ") + (", or ".join(ways) or "ask in person") + "."
-    return {"email": top["email"] if top else "", "source": top["source"] if top else "",
+    if top:
+        marker = "Email to double-check" if top["confidence"] == "check" else ""
+    elif phone and not form and not insta and not by_hand:
+        marker = "No email: phone only"
+    else:
+        marker = "No email: " + " or ".join(w for w, ok in (("call", phone), ("contact form", form), ("DM", insta),
+                                                            ("check their site", by_hand)) if ok)
+        marker = marker if not marker.endswith(": ") else "No email found"
+    return {"email": top["email"] if top else "", "source": top["source"] if top else "", "marker": marker,
             "confidence": top["confidence"] if top else "", "others": [x["email"] for x in best[1:4]],
             "phone": phone, "contact_form": form, "instagram": insta, "note": note, "checked": checked,
             "check_by_hand": list(dict.fromkeys(by_hand))}

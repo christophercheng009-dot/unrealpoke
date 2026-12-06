@@ -346,3 +346,7 @@ textarea:focus{border-color:var(--radar)}
 .task textarea.answer{width:100%;margin-top:4px;background:rgba(255,255,255,.04);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 10px;font:inherit;font-size:.84rem;resize:vertical}
 .steps{margin:6px 0 8px 18px;display:grid;gap:4px}
 .err-text{color:#f87171}
+
+/* marker next to a restaurant whose email wasn't found */
+.no-email{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;
+  background:#fff4e0;color:#9a5b00;border:1px solid #f3c77a;white-space:nowrap}

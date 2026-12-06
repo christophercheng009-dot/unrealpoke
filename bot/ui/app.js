@@ -590,7 +590,7 @@ async function loadPlan() {
       <button class="btn-mini" data-out="${i}">Outcome</button></div></div>`).join("")
     : `<p class="tiny">No meetings booked yet. When a restaurant replies with a time, book it from their email box or the To-do list.</p>`;
   $("#tasks").innerHTML = P.tasks.length ? P.tasks.map((t, i) => `
-    <div class="task"><div class="ti">${TASK_ICON[t.kind] || "•"}</div><div class="tb"><b>${esc(t.title)}</b><small>${esc(t.why)} · ${esc(t.scan)}</small>
+    <div class="task"><div class="ti">${TASK_ICON[t.kind] || "•"}</div><div class="tb"><b>${esc(t.title)}</b>${t.marker ? ` <span class="no-email" title="${esc(t.why)}">${esc(t.marker)}</span>` : ""}<small>${esc(t.why)} · ${esc(t.scan)}</small>
       ${t.reply?.text ? `<blockquote class="their-reply">${esc(t.reply.text.slice(0, 600))}</blockquote>` : ""}
       ${t.reply?.suggested_reply ? `<label class="tiny">Your answer (edit if you like)</label><textarea class="answer" data-ans="${i}" rows="7">${esc(t.reply.suggested_reply)}</textarea>` : ""}</div>
       <div class="tbtns">${t.reply?.link ? `<button class="btn-mini main" data-answer="${i}">Copy answer &amp; open Gmail ↗</button>` : ""}
@@ -807,7 +807,7 @@ function emailBox(b) {
   return `<h3 style="margin-top:22px">Outreach email <span class="tag ${e.how === "Claude" ? "ok" : "gray"}">${e.how === "Claude" ? "written by Claude" : "template"}</span></h3>
     ${warn}
     <div class="email">
-      <label>To <input id="em-to" value="${esc(e.to || "")}" placeholder="their email"></label>
+      <label>To ${e.contact_marker ? `<span class="no-email">${esc(e.contact_marker)}</span>` : ""}<input id="em-to" value="${esc(e.to || "")}" placeholder="their email"></label>
       <p class="tiny">${e.to && e.to_source ? `Address from ${esc(e.to_source)} · ` : ""}<a href="#" id="em-find">${e.to ? "Search for their email again" : "🔎 Find their email"}</a></p>
       <label>Subject <input id="em-subject" value="${esc(e.subject)}"></label>
       <textarea id="em-body" rows="16">${esc(e.body)}</textarea>

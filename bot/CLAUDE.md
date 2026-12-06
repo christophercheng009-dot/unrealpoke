@@ -48,10 +48,13 @@ unsubscribe takes the preview down. Registry: `reports/previews.json`.
 Standard on every build and every draft (and the "Find their email" button in the Emails drafted panel and the
 scanner app): look for the owner's or restaurant's email in what the build found, their own site (home, contact,
 about pages), link-in-bio and ordering pages, then a Brave search (snippets, plus top results that show their name
-and phone or address). Platform, template and no-reply addresses are dropped; an address at their own domain or
+and phone or address), including `site:instagram.com` / `site:yelp.com` searches whose result snippets often show the
+bio or business email (only the search results are read; those sites are never opened). Every draft without an
+address searches again. Platform, template and no-reply addresses are dropped; an address at their own domain or
 next to "owner"/"chef" ranks first. Unclear matches are flagged "double-check". **When no email turns up, say so and
 note how to reach them instead** (phone number, contact form, Instagram DM) in the draft, the Plan task and the
-site's to-do list. Never open Instagram, Facebook, Yelp or Tock to look.
+site's to-do list, with a marker next to the restaurant ("No email: phone only", "No email: call or DM",
+"Email to double-check") in the Plan, Scout City and the scanner app. Typing an address clears it. Never open Instagram, Facebook, Yelp or Tock to look.
 
 ## Gmail and Google Calendar (`mailer/google.py`, `mailer/inbox.py`)
 

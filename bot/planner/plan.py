@@ -87,7 +87,8 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
                 tasks.append({**base, "kind": "send", "rank": 80, "title": f"Send the email to {r['name']}",
                               "why": "Drafted and waiting for you" + ("" if e.get("to") else
                                      f" · {e.get('contact_note') or ((b.get('contact') or {}).get('note')) or 'no email address yet'}"),
-                              "email": {k: e.get(k, "") for k in ("to", "subject", "body")}})
+                              "email": {k: e.get(k, "") for k in ("to", "subject", "body")},
+                              "marker": e.get("contact_marker") or ("" if e.get("to") else "No email found")})
             elif s == "sent" and e.get("bounced"):
                 tasks.append({**base, "kind": "bounce", "rank": 88, "title": f"Your email to {r['name']} bounced",
                               "why": f"{e.get('to')} doesn't work: find another address, their contact form, or call"})
@@ -201,7 +202,7 @@ def stage_items(stage: str, limit: int = 60) -> dict:
                 e = b.get("email")
                 if e:
                     item["email"] = {x: e.get(x) for x in ("to", "subject", "body", "status", "edited", "preview", "bounced",
-                                                            "meeting", "do_not_contact", "to_source", "to_confidence")}
+                                                            "meeting", "do_not_contact", "to_source", "to_confidence", "contact_marker")}
                     item["email"]["contact_note"] = e.get("contact_note") or (b.get("contact") or {}).get("note", "")
                     item["email"]["replies"] = [{x: y.get(x, "") for x in ("at", "summary", "kind", "text", "handled")}
                                                 for y in e.get("replies") or []]
