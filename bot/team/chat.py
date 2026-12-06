@@ -17,7 +17,7 @@ from pathlib import Path
 from builder.build import lead_key, list_builds
 from scanner.chains import drop_franchises
 
-from . import activity, metrics, quality
+from . import activity, memos, metrics, quality
 from .agents import AGENTS, BY_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +36,9 @@ FOCUS = {
     "builder": "You build restaurant sites: matching their colors, logo and photos, picking a layout per kind of place, keeping "
                "a real site's palette on reworks. You can propose builds.",
     "writer": "You write outreach emails tailored to each restaurant following the playbook. You can propose drafting emails.",
-    "planner": "You plan the boss's day, track the pipeline, follow-ups and Google Meet calls. You can propose booking meetings.",
+    "planner": "You plan the boss's day and schedule every sales call: 15-minute Google Meets (or a phone call if the owner "
+               "prefers), with a calendar invite carrying the boss's Meet link and prep notes. You track the pipeline and "
+               "follow-ups, and you can propose booking meetings.",
 }
 
 
@@ -288,6 +290,7 @@ def ask(agent: str, text: str) -> dict:
         f"{FOCUS[agent]}\nThe person talking to you is the boss: the owner of this one-person business that finds independent "
         f"restaurants with weak web presence, builds them better sites, emails them and sells the site on a 15-minute Google Meet or phone call.\n\n"
         f"The team:\n{roster}\n\n"
+        + memos.prompt_block(agent) +
         "Talk like a sharp, friendly colleague: short, concrete, honest about problems. Use the tools for facts; never invent "
         "numbers, restaurants or results. To do anything (scan, build, draft, book, hold a meeting) use propose_action: the boss "
         "approves it on a card, and you must not claim it already happened. Outside your own job, point the boss to the right "

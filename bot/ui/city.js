@@ -207,7 +207,7 @@ async function refresh() {
 /* ------------------------------------------------------------ offices */
 const TABS = {
   manager: [["talk", "Talk"], ["briefing", "Daily briefing"], ["quality", "Quality"], ["ideas", "Ideas board"], ["meetings", "Meetings"]],
-  boss: [["plan", "Today's plan"], ["paper", "The Scout City Daily"]],
+  boss: [["plan", "Today's plan"], ["paper", "The Scout City Daily"], ["memos", "Memos to the team"]],
   bot: [["talk", "Talk"], ["report", "Daily report"], ["desk", "On my desk"], ["ideas", "My ideas"], ["activity", "What I did"]],
 };
 const CHIPS = {
@@ -217,7 +217,7 @@ const CHIPS = {
   writer: ["Draft emails for every built site", "How tailored are my emails?", "Show me Goki's email"],
   planner: ["What's on today?", "Who needs a follow-up?", "Any meetings this week?"],
 };
-function agentOf(k) { return k === "boss" ? { id: "boss", name: "You", role: "The boss", building: "Your HQ", about: "Everything that needs you today, and the morning paper from your team.", state: "idle", doing: "" }
+function agentOf(k) { return k === "boss" ? { id: "boss", name: "You", role: "The boss", building: "Your HQ", about: "Everything that needs you today, the morning paper from your team, and memos you send them.", state: "idle", doing: "" }
   : S.city.agents.find(a => a.id === k); }
 function openOffice(k, tab) {
   S.open = k; const a = agentOf(k);
@@ -238,12 +238,30 @@ function tabCount(k, id) {
   const c = S.city, n = id === "desk" ? c.quality.flags.filter(f => f.agent === k).length
     : id === "quality" ? c.quality.summary.high + c.quality.summary.medium
     : id === "ideas" ? c.ideas.filter(i => i.status === "proposed" && (k === "manager" || i.owner === k)).length
-    : id === "plan" ? c.tasks.length : 0;
+    : id === "plan" ? c.tasks.length : id === "memos" ? (c.memos || []).length : 0;
   return n ? `<span class="n">${n}</span>` : "";
 }
 async function renderTab(scroll) {
   const k = S.open, t = S.tab, body = $("#tab-body"), c = S.city;
   if (t === "talk") return renderChat(scroll);
+  if (t === "memos") {
+    const ms = c.memos || [];
+    body.innerHTML = `<div class="item"><b>Tell the whole team</b><small>A decision or change every bot should follow (e.g. "Calls are Google Meet now").
+      Every bot reads the latest memos before each chat and meeting.</small>
+      <textarea id="memo-in" rows="3" style="width:100%;margin-top:8px" placeholder="Memo to the team…"></textarea>
+      <div style="margin-top:8px"><button class="btn main sm" id="memo-go">Send to the team</button></div></div>`
+      + (ms.length ? ms.map(m => `<div class="item"><small>${new Date(m.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>
+        <div>${esc(m.text)}</div><div><button class="btn sm ghost" data-del="${esc(m.id)}">Remove</button></div></div>`).join("")
+        : `<div class="empty">No memos yet.</div>`);
+    $("#memo-go").addEventListener("click", async () => {
+      const text = $("#memo-in").value.trim(); if (!text) return;
+      try { await api("/api/city/memo", { text }); toast("Memo sent: every bot will follow it"); await refresh(); renderTab(false); }
+      catch (e) { toast(e.message); }
+    });
+    $$("#tab-body [data-del]").forEach(b => b.addEventListener("click", async () => {
+      await api("/api/city/memo", { delete: b.dataset.del }); await refresh(); renderTab(false); }));
+    return;
+  }
   if (t === "report" || t === "briefing" || t === "paper") {
     if (!S.daily || scroll) { body.innerHTML = `<div class="empty">Collecting the reports…</div>`; S.daily = await api("/api/city/daily").catch(() => null); }
     const D = S.daily; if (!D) { body.innerHTML = `<div class="empty">Couldn't load the reports.</div>`; return; }

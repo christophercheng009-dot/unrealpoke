@@ -31,6 +31,8 @@ and Your HQ (today's plan and The Scout City Daily).
   the code changes on its own.
 - `team/reports.py`: daily reports per bot (did, numbers, issues, next) plus the Manager's briefing.
   Saved in `reports/team/daily/<date>.json`.
+- `team/memos.py`: memos from the boss (Your HQ → Memos to the team). Every bot reads the latest memos before each
+  chat and meeting; newer memos override older ones.
 - `team/chat.py`: talk to any bot. They read real data through tools and can only *propose* actions (scan, build,
   draft, book, meeting) as cards the boss approves.
 

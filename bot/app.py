@@ -159,7 +159,7 @@ CITY = {"meeting_busy": False}
 def city_state() -> dict:
     import datetime as _dt
     from planner.plan import plan
-    from team import activity, agents, chat, meeting, metrics, quality
+    from team import activity, agents, chat, meeting, memos, metrics, quality
     m, q, p = metrics.gather(), quality.run(), plan()
     ideas = meeting.ideas()
     m["proposals_open"] = sum(1 for i in ideas if i["status"] == "proposed")
@@ -187,7 +187,7 @@ def city_state() -> dict:
             "meetings": [{k: v for k, v in x.items() if k != "metrics"} for x in meeting.meetings(10)],
             "activity": activity.recent(50), "pipeline": p["pipeline"], "tasks": p["tasks"][:12], "task_count": len(p["tasks"]),
             "meeting_due": not last or (_dt.datetime.now() - last).days >= 7,
-            "has_claude": bool(os.environ.get("ANTHROPIC_API_KEY"))}
+            "has_claude": bool(os.environ.get("ANTHROPIC_API_KEY")), "memos": memos.all_memos()[:30]}
 
 
 # ---------------------------------------------------------------- helpers
@@ -469,8 +469,16 @@ class Handler(BaseHTTPRequestHandler):
             keys = [k for k in (b.get("keys") or []) if isinstance(k, str)][:50]
             return self.send_json({"ok": True, "queued": BUILDS.add(b["scan_id"], keys)})
         if p.startswith("/api/city/"):
-            from team import chat, meeting
+            from team import chat, meeting, memos
             load_env(override=True)
+            if p == "/api/city/memo":
+                if b.get("delete"):
+                    memos.remove(str(b["delete"]))
+                    return self.send_json({"ok": True})
+                try:
+                    return self.send_json(memos.add(str(b.get("text", ""))))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
             if p == "/api/city/chat":
                 txt = str(b.get("text", "")).strip()[:4000]
                 if not txt:

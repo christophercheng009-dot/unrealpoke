@@ -13,7 +13,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import activity, metrics, quality
+from . import activity, memos, metrics, quality
 from .agents import AGENTS, BY_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,6 +107,7 @@ def _claude_meeting(kind: str, topic: str, m: dict, open_ideas: list[dict]) -> d
         "You are running a meeting of the bots that make up Restaurant Scout, a one-person business that finds independent "
         "restaurants with weak websites, builds them a better site, emails them and books 15-minute Google Meet calls to sell it.\n\n"
         f"The team:\n{roster}\n\n"
+        + memos.prompt_block() +
         "Write the meeting as a short, natural discussion (10 to 16 turns). The manager chairs: opens, keeps it on track, holds the others to a quality bar, and closes by summarizing for the boss (the owner). Each bot reports "
         "on its own numbers, says honestly what isn't working, and reacts to the others. They should disagree when the "
         "numbers support it. Ground every claim in the metrics JSON; never invent numbers, restaurants or results. Pay "
@@ -139,6 +140,10 @@ def _rule_meeting(kind: str, topic: str, m: dict, open_ideas: list[dict]) -> dic
     L, B, E, O, F = m["leads"], m["builds"], m["emails"], m["outcomes"], m["your_fixes"]
     Q = m.get("quality") or {"grades": {}, "issues": {}, "top_issues": []}
     say("manager", "Quick check-in, everyone. " + (f"Topic: {topic}. " if topic else "") + "Numbers first, then quality, then what we change.")
+    latest = memos.all_memos()[:2]
+    if latest:
+        say("manager", "First, the boss's latest memo" + ("s" if len(latest) > 1 else "") + ": "
+            + " Also: ".join(m["text"] for m in latest) + " Everyone works from that now.")
     say("scout", f"I've checked {L.get('total', 0)} restaurants over {m['scans']} scan{'s' if m['scans'] != 1 else ''}. {L.get('no_site', 0)} have no real site of their own "
                  f"and {L.get('strong', 0)} are strong leads. I skipped {m['franchises_skipped']} chains and franchises.")
     if B["count"]:

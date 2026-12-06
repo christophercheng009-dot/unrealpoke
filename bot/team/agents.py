@@ -11,8 +11,9 @@ AGENTS = [
      "about": "Builds each restaurant a site in its own colors, layout and voice, then grades it."},
     {"id": "writer", "name": "Writer", "role": "Email drafter", "color": "#34d399", "icon": "✎", "building": "Post Office",
      "about": "Writes a tailored outreach email per site, following the playbook."},
-    {"id": "planner", "name": "Planner", "role": "Planner & meetings", "color": "#f472b6", "icon": "◷", "building": "Clock Tower",
-     "about": "Plans each day, tracks the pipeline, follow-ups and Google Meet calls."},
+    {"id": "planner", "name": "Planner", "role": "Planner & scheduler", "color": "#f472b6", "icon": "◷", "building": "Clock Tower",
+     "about": "Plans each day and schedules every sales call: 15-minute Google Meets (or a phone call), calendar invites "
+              "with your Meet link, prep notes and follow-ups."},
 ]
 BY_ID = {a["id"]: a for a in AGENTS}
 
