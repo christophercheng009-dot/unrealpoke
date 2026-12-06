@@ -188,7 +188,6 @@
           <input id="pf-from_address" class="wide" placeholder="Mailing address (street, city, state ZIP)">
           <input id="pf-meet" class="wide" placeholder="Your Google Meet link, e.g. https://meet.google.com/abc-defg-hij (goes in calendar invites)">
           <input id="pf-calendar" class="wide" placeholder="Booking page link (Google Calendar booking page or Calendly), optional">
-          <input id="pf-preview_base" class="wide" placeholder="Where previews are hosted, e.g. https://you.github.io/previews (optional)">
         </div>
       </div>
       <div class="card">
@@ -207,6 +206,16 @@
           (e.g. kazumori.com) for free. With this key it also searches the web for the restaurant. A page only counts as
           theirs if it shows their name and their phone number or street address. Brave gives $5 of free searches a month
           (about 1,000 searches, roughly 2 per restaurant without a site) at api-dashboard.search.brave.com.</p>
+      </div>
+      <div class="card" id="preview-card">
+        <label for="netlify"><b>Preview links in every email</b> <span class="tiny">(free Netlify hosting)</span></label>
+        <p class="tiny" id="preview-status"></p>
+        <input id="netlify" type="password" placeholder="Paste a Netlify personal access token" autocomplete="off">
+        <p class="tiny">Each email gets a link to that restaurant's preview site, published for you when the email is drafted.
+          Links are hard to guess and hidden from Google, rebuilt sites update themselves, and a preview comes down when they
+          say no. One-time setup: sign up free at app.netlify.com → your avatar → User settings → Applications →
+          <b>New access token</b>, then paste it here and Save.</p>
+        <div class="email-btns"><button class="btn-mini main" id="netlify-save">Save &amp; set up previews</button></div>
       </div>
       <div class="card" id="google-card">
         <label><b>Google account: Gmail replies + Calendar</b> <span class="tiny">(optional)</span></label>

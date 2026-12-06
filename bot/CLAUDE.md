@@ -36,6 +36,13 @@ and Your HQ (today's plan and The Scout City Daily).
 - `team/chat.py`: talk to any bot. They read real data through tools and can only *propose* actions (scan, build,
   draft, book, meeting) as cards the boss approves.
 
+## Preview links (`mailer/publish.py`)
+
+With a Netlify token (Settings → Preview links), drafting an email publishes that restaurant's preview to one Netlify
+site and links it in the email. Unguessable paths, noindex everywhere, robots.txt disallows all; only index.html and
+images are uploaded (never build.json, email.json or report.html). Rebuilt sites republish; "not interested" or
+unsubscribe takes the preview down. Registry: `reports/previews.json`.
+
 ## Gmail and Google Calendar (`mailer/google.py`, `mailer/inbox.py`)
 
 The owner signs in once (Settings → Google account) with their own Google Cloud OAuth client (Desktop app). Tokens
@@ -91,7 +98,7 @@ live only in `.env`. Gmail access is **read-only** and only searches mail to and
 - Don't scrape Instagram, Yelp, Tock or Facebook, and don't get around bot walls or captchas. Mark them "check by hand".
 - Don't use the Yelp API (too expensive). Don't use Google Custom Search (closed to new customers).
 - Never commit keys. Keys live only in `.env` (gitignored): `GOOGLE_PLACES_API_KEY`, `BRAVE_SEARCH_API_KEY`,
-  `ANTHROPIC_API_KEY`.
+  `ANTHROPIC_API_KEY`, `NETLIFY_TOKEN`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`.
 - Never send email automatically. Drafts only; the owner sends. "Review & send in Gmail" opens a filled-in Gmail
   compose window (their address, subject, body; the owner's Gmail account from SCOUT_FROM_EMAIL) and the owner presses Send.
 

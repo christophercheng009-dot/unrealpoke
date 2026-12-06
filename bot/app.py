@@ -136,6 +136,8 @@ class BuildQueue:
                 from team.activity import log as feed
                 feed("builder", f"Built {res['name']}: {res['new']['score']}/100 ({res.get('layout', '')} layout)", "done",
                      scan_id=scan_id, slug=res["slug"])
+                from mailer.publish import republish_if_published
+                republish_if_published(scan_id, res["slug"])   # the online preview shows the new version
             except ValueError as e:
                 self.errors[key] = str(e)
                 from team.activity import log as feed
@@ -393,6 +395,7 @@ class Handler(BaseHTTPRequestHandler):
                                 ("meet", "SCOUT_MEET_URL"))} | {"meet": os.environ.get("SCOUT_MEET_URL") or os.environ.get("SCOUT_ZOOM_URL", "")},
                     "has_brave": bool(os.environ.get("BRAVE_SEARCH_API_KEY")),
                     "google": google_status(),
+                    "previews": previews_status(),
                     "brave_hint": (os.environ.get("BRAVE_SEARCH_API_KEY") or "")[-4:],
                     "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
                     "running": JOB.running, "job": JOB.id,
@@ -559,6 +562,17 @@ class Handler(BaseHTTPRequestHandler):
             save_env(vals)
             from mailer import google
             return self.send_json(google.status())
+        if p == "/api/previews/setup":
+            from mailer import publish
+            load_env(override=True)
+            try:
+                vals = publish.setup(str(b.get("token", "")), os.environ.get("SCOUT_FROM_BUSINESS", ""))
+            except RuntimeError as e:
+                return self.send_json({"error": str(e)}, 400)
+            save_env(vals)
+            drafts = _draft_keys()
+            threading.Thread(target=_link_drafts, args=(drafts,), daemon=True).start()
+            return self.send_json({"base": vals["SCOUT_PREVIEW_BASE"], "drafts": len(drafts)})
         if p == "/api/inbox/check":
             from mailer import inbox
             load_env(override=True)
@@ -653,6 +667,32 @@ def google_status() -> dict:
     from mailer import google, inbox
     return {**google.status(), "last_check": inbox.STATE["last"], "checking": inbox.STATE["running"],
             "check_error": inbox.STATE["error"], "every_min": INBOX_EVERY // 60}
+
+
+def previews_status() -> dict:
+    from mailer import publish
+    return {"ready": publish.ready(), "base": publish.base(), "count": len(publish.registry())}
+
+
+def _draft_keys() -> list[tuple[str, str]]:
+    from builder.build import list_builds
+    from planner.plan import scans
+    return [(d.name, b["slug"]) for d in scans() for b in list_builds(d.name).values()
+            if (b.get("email") or {}).get("status", "") == "draft"]
+
+
+def _link_drafts(keys: list[tuple[str, str]]) -> None:
+    """After previews are set up: publish each drafted site and add its link to the draft."""
+    from mailer.draft import add_preview_link
+    from team.activity import log as feed
+    n = 0
+    for scan_id, slug in keys:
+        try:
+            n += bool(add_preview_link(scan_id, slug))
+        except Exception as e:
+            feed("writer", f"Couldn't add a preview link to {slug}: {str(e)[:100]}", "error")
+    if keys:
+        feed("writer", f"Previews are online: added the preview link to {n} drafted email{'s' if n != 1 else ''}.", "done")
 
 
 INBOX_EVERY = 600   # seconds between automatic reply checks

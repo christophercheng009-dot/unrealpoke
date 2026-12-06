@@ -259,6 +259,9 @@ def set_outcome(scan_id: str, slug: str, outcome: str) -> dict:
     e = json.loads(f.read_text())
     if outcome in ("won", "not_interested"):
         e["status"] = outcome
+    if outcome == "not_interested":
+        from mailer.publish import unpublish
+        unpublish(scan_id, slug)
     if e.get("meeting"):
         e["meeting"]["outcome"] = outcome
     e.setdefault("history", []).append({"status": outcome, "at": dt.datetime.now().isoformat(timespec="seconds")})

@@ -74,8 +74,9 @@ def _brand(b: dict) -> dict:
 
 
 def preview_link(b: dict, prof: dict) -> str:
-    base = prof.get("preview_base", "").rstrip("/")
-    return f"{base}/{b['slug']}/" if base else ""
+    """The online preview for this restaurant, if it's published (see mailer/publish.py)."""
+    from .publish import link_for
+    return link_for(b["scan_id"], b["slug"])
 
 
 def facts_for(b: dict, prof: dict) -> dict:
@@ -297,20 +298,26 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
     b = json.loads((d / "build.json").read_text())
     prof = profile()
     note = ""
+    from . import publish
+    if publish.ready():   # put the preview online first so the email can link to it
+        try:
+            publish.publish(scan_id, slug)
+        except Exception as e:
+            note = f"Couldn't publish the preview ({str(e)[:120]}), so this email has no link. "
     ok, why = claude_ready()
     out = None
     if use_claude and ok:
         try:
             out = claude_email(b, prof)
         except Exception as e:  # any API problem: fall back to the template so there's always a draft
-            note = f"Claude couldn't write it ({type(e).__name__}: {str(e)[:160]}), so this is the template version."
+            note += f"Claude couldn't write it ({type(e).__name__}: {str(e)[:160]}), so this is the template version."
     elif use_claude:
-        note = f"Template version: {why}. Add a key in Settings for emails Claude writes for each restaurant."
+        note += f"Template version: {why}. Add a key in Settings for emails Claude writes for each restaurant."
     if out is None:
         out = template_email(b, prof)
     missing = [label for k, label in (("name", "your name"), ("address", "your mailing address"),
                                       ("calendar", "a booking link (Google Calendar booking page or Calendly)")) if not prof.get(k)]
-    rec = {"to": to_address(b), "subject": out["subject"], "body": out["body"], "how": out["how"],
+    rec = {"to": to_address(b), "subject": out["subject"], "body": out["body"], "how": out["how"], "preview": preview_link(b, prof),
            "tailoring": out.get("tailoring", []), "note": note, "missing_profile": missing,
            "drafted": dt.datetime.now().isoformat(timespec="seconds"), "status": "draft",
            "first_draft": {"subject": out["subject"], "body": out["body"]}}
@@ -318,6 +325,24 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
     from team.activity import log as feed
     feed("writer", f"Drafted the email for {b['name']} ({rec['how']})", "done", scan_id=scan_id, slug=slug)
     return rec
+
+
+def add_preview_link(scan_id: str, slug: str) -> dict | None:
+    """Publish the preview and put its link into an existing draft (before the call ask). None if nothing changed."""
+    from . import publish
+    f = site_dir(scan_id, slug) / "email.json"
+    e = json.loads(f.read_text())
+    if e.get("status", "draft") != "draft" or not publish.ready():
+        return None
+    url = publish.publish(scan_id, slug)
+    if not url or url in e.get("body", ""):
+        return None
+    paras = e["body"].split("\n\n")
+    at = next((i for i, p in enumerate(paras) if ASK_RX.search(p)), max(1, len(paras) - 2))
+    paras.insert(at, f"Here's the preview: {url}")
+    e.update(body="\n\n".join(paras), preview=url)
+    f.write_text(json.dumps(e, indent=1), encoding="utf-8")
+    return e
 
 
 def save_edit(scan_id: str, slug: str, subject: str, body: str, status: str | None = None, to: str | None = None) -> dict:
@@ -328,6 +353,9 @@ def save_edit(scan_id: str, slug: str, subject: str, body: str, status: str | No
         rec["to"] = to.strip()
     if status in ("draft", "sent", "replied", "meeting", "won", "not_interested"):
         rec["status"] = status
+        if status == "not_interested":
+            from .publish import unpublish
+            unpublish(scan_id, slug)
         rec.setdefault("history", []).append({"status": status, "at": rec["edited"]})
     f.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     return rec

@@ -504,8 +504,22 @@ async function loadState() {
   $("#cap-default").value = $("#opt-cap").value;
   capNote();
   googleCard(st.google || {});
+  $("#preview-status").innerHTML = st.previews?.ready
+    ? `On: previews go online at <a href="${esc(st.previews.base)}" target="_blank" rel="noopener">${esc(st.previews.base.replace("https://", ""))}</a> · ${st.previews.count} published.`
+    : "Off: emails offer to show the preview on the call instead of linking it.";
   return st;
 }
+$("#netlify-save").addEventListener("click", async () => {
+  const tok = $("#netlify").value.trim();
+  if (!tok) return toast("Paste your Netlify token first", true);
+  $("#netlify-save").textContent = "Setting up…";
+  try {
+    const r = await api("/api/previews/setup", { token: tok });
+    $("#netlify").value = ""; await loadState();
+    toast(`Previews are on (${r.base}). Adding links to your ${r.drafts} existing draft${r.drafts === 1 ? "" : "s"} in the background.`);
+  } catch (err) { toast(err.message, true); }
+  $("#netlify-save").textContent = "Save & set up previews";
+});
 // Google account: Gmail replies (read-only) + Calendar
 function googleCard(g) {
   $("#google-status").innerHTML = g.connected
@@ -796,6 +810,7 @@ function emailBox(b) {
       <label>Subject <input id="em-subject" value="${esc(e.subject)}"></label>
       <textarea id="em-body" rows="16">${esc(e.body)}</textarea>
       ${e.tailoring?.length ? `<p class="tiny">Tailored with: ${e.tailoring.map(esc).join(" · ")}</p>` : ""}
+      ${e.preview ? `<p class="tiny">🔗 Preview online: <a href="${esc(e.preview)}" target="_blank" rel="noopener">${esc(e.preview)}</a></p>` : ""}
       ${e.status === "draft" && S.gmailOpened === b.slug ? `<div class="note">Sent it from Gmail? <button class="btn-mini main" id="em-sent">Mark as sent</button></div>` : ""}
       <div class="email-btns">
         <button class="btn-mini main" id="em-gmail">Review &amp; send in Gmail ↗</button>

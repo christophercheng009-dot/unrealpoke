@@ -195,7 +195,10 @@ def check_one(scan_id: str, b: dict, e: dict) -> list[str]:
             if k == "unsubscribe":
                 e["do_not_contact"] = True
             e.setdefault("history", []).append({"status": "not_interested", "at": m["at"], "by": "reply"})
-            notes.append(("manager", f"{name} {LABEL[k]}. Closed the lead" + (" and marked them do-not-contact." if k == "unsubscribe" else ".")))
+            from .publish import unpublish
+            down = unpublish(scan_id, b["slug"])
+            notes.append(("manager", f"{name} {LABEL[k]}. Closed the lead" + (" and marked them do-not-contact" if k == "unsubscribe" else "")
+                          + ("; took their preview offline." if down else ".")))
             if k == "unsubscribe":
                 r["handled"] = "closed"
             continue
