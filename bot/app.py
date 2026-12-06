@@ -646,6 +646,9 @@ class Handler(BaseHTTPRequestHandler):
 def free_port(preferred=8765) -> int:
     for port in [preferred] + list(range(preferred + 1, preferred + 40)):
         with socket.socket() as s:
+            # same rule as the server itself: closed connections from an open browser tab (TIME_WAIT) don't block
+            # the port, so restarting keeps the app on 8765 and open tabs keep working
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind(("127.0.0.1", port))
                 return port
