@@ -23,7 +23,8 @@ def gather() -> dict:
          "builds": {"count": 0, "before": [], "after": [], "layouts": Counter(), "palette_from": Counter(),
                     "still_weak": Counter(), "todo": Counter()},
          "emails": {"count": 0, "status": Counter(), "how": Counter(), "edited": 0, "edit_share": [],
-                    "edit_examples": [], "missing_to": 0},
+                    "edit_examples": [], "missing_to": 0, "sent": Counter(), "answered": Counter(), "reply_kinds": Counter(),
+                    "words_replied": [], "words_quiet": [], "bounced": 0},
          "your_fixes": {"layout_overrides": Counter(), "links_pasted": 0, "skipped_leads": 0},
          "outcomes": Counter()}
     for d in _scan_dirs():
@@ -69,6 +70,20 @@ def gather() -> dict:
                 em["how"][e.get("how", "template")] += 1
                 if not e.get("to"):
                     em["missing_to"] += 1
+                # what gets answers: the team learns from this in meetings
+                if e.get("status", "draft") != "draft" or e.get("sent_msg"):
+                    how = e.get("how", "template")
+                    words = len((e.get("body") or "").split("\n\n[")[0].split())
+                    real = [r for r in e.get("replies") or [] if r.get("kind") != "auto_reply"]
+                    em["sent"][how] += 1
+                    em["bounced"] += bool(e.get("bounced"))
+                    if real:
+                        em["answered"][how] += 1
+                        em["words_replied"].append(words)
+                        for r in real:
+                            em["reply_kinds"][r.get("kind", "other")] += 1
+                    else:
+                        em["words_quiet"].append(words)
                 first = (e.get("first_draft") or {}).get("body", "")
                 if first and e.get("body") and first != e["body"]:
                     em["edited"] += 1
@@ -93,7 +108,11 @@ def gather() -> dict:
                    "owner_info_still_needed": bm["todo"].most_common(5)},
         "emails": {"count": m["emails"]["count"], "status": dict(m["emails"]["status"]), "written_by": dict(m["emails"]["how"]),
                    "you_edited": m["emails"]["edited"], "avg_share_changed": avg([x * 100 for x in m["emails"]["edit_share"]]),
-                   "edit_examples": m["emails"]["edit_examples"], "no_address_found": m["emails"]["missing_to"]},
+                   "edit_examples": m["emails"]["edit_examples"], "no_address_found": m["emails"]["missing_to"],
+                   "replies": {"sent_by_writer": dict(m["emails"]["sent"]), "answered_by_writer": dict(m["emails"]["answered"]),
+                               "reply_rate": round(100 * sum(m["emails"]["answered"].values()) / max(1, sum(m["emails"]["sent"].values()))),
+                               "kinds": dict(m["emails"]["reply_kinds"]), "bounced": m["emails"]["bounced"],
+                               "avg_words_answered": avg(m["emails"]["words_replied"]), "avg_words_unanswered": avg(m["emails"]["words_quiet"])}},
         "your_fixes": {"layout_overrides": dict(m["your_fixes"]["layout_overrides"]),
                        "links_pasted": m["your_fixes"]["links_pasted"], "skipped_leads": m["your_fixes"]["skipped_leads"]},
         "outcomes": dict(m["outcomes"]),

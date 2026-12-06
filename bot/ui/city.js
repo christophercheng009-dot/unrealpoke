@@ -405,7 +405,7 @@ async function startMeeting(kind, topic = "") {
   $("#due").hidden = true;
   const m = $("#meeting"); m.hidden = false;
   $("#room-head").innerHTML = `<h2>${kind === "standup" ? "Stand-up" : kind === "topic" ? "Team discussion" : "Weekly review"}${topic ? `: ${esc(topic)}` : ""}</h2><p>The team is gathering in City Hall…</p>`;
-  seats(null); $("#transcript").innerHTML = `<div class="typing"><span></span><span></span><span></span></div>`; $("#room-ideas").innerHTML = "";
+  seats(null); $("#transcript").innerHTML = `<div class="typing"><span></span><span></span><span></span></div>`; $("#room-ideas").innerHTML = ""; $("#minutes").innerHTML = ""; $("#speak").hidden = true;
   try { const rec = await api("/api/city/meeting", { kind, topic }); showMeeting(rec, true); refresh(); }
   catch (e) { $("#transcript").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -417,27 +417,64 @@ function showMeeting(rec, live) {
   $("#meeting").hidden = false;
   $("#room-head").innerHTML = `<h2>${esc(rec.label)}${rec.topic ? `: ${esc(rec.topic)}` : ""}</h2>
     <p>${new Date(rec.held).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · ${rec.how === "Claude" ? "the bots talked it through with Claude" : "rule-based meeting (add an Anthropic key for real discussions)"}${rec.note ? " · " + esc(rec.note) : ""}</p>`;
-  const T = $("#transcript"); T.innerHTML = "";
-  const line = l => { const a = S.city.agents.find(x => x.id === l.speaker) || { name: l.speaker };
-    return `<div class="line"><div class="avatar" style="background:${C[l.speaker] || "#888"}">${ICON[l.speaker] || "•"}</div><div><b style="color:${C[l.speaker]}">${esc(a.name)}</b><p>${esc(l.text)}</p></div></div>`; };
+  const T = $("#transcript"); T.innerHTML = ""; $("#minutes").innerHTML = "";
+  S.meetRec = rec; S.meetGen = (S.meetGen || 0) + 1; const gen = S.meetGen;
+  $("#speak").hidden = false; $("#speak-in").value = "";
   const finish = () => {
     seats(null);
-    T.insertAdjacentHTML("beforeend", `<div class="item" style="border-color:rgba(167,139,250,.5)"><b>Minutes for the boss</b><div>${esc(rec.summary)}</div></div>`);
+    $("#minutes").innerHTML = `<div class="item" style="border-color:rgba(167,139,250,.5);margin-top:12px"><b>Minutes for the boss</b><div>${esc(rec.summary)}</div></div>`;
     const ids = new Set(rec.ideas || []);
     const ideas = (rec.new_ideas || S.city.ideas.filter(i => ids.has(i.id)));
     $("#room-ideas").innerHTML = ideas.length ? `<h5>Ideas for your decision</h5>` + ideas.map(i => ideaCard(S.city.ideas.find(x => x.id === i.id) || i)).join("") : "";
     wireIdeas($("#room-ideas"));
   };
-  if (!live) { rec.transcript.forEach(l => T.insertAdjacentHTML("beforeend", line(l))); return finish(); }
+  if (!live) { rec.transcript.forEach(l => T.insertAdjacentHTML("beforeend", meetLine(l))); return finish(); }
   let n = 0;
+  S.meetFlush = () => { if (gen !== S.meetGen) return; while (n < rec.transcript.length) T.insertAdjacentHTML("beforeend", meetLine(rec.transcript[n++])); finish(); };
   const step = () => {
+    if (gen !== S.meetGen || S.meetPaused) return;
     if (n >= rec.transcript.length || $("#meeting").hidden) return finish();
-    const l = rec.transcript[n++]; seats(l.speaker); T.insertAdjacentHTML("beforeend", line(l));
+    const l = rec.transcript[n++]; seats(l.speaker); T.insertAdjacentHTML("beforeend", meetLine(l));
     T.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
     setTimeout(step, Math.min(3200, 900 + l.text.length * 18));
   };
   step();
 }
+function meetLine(l) {
+  const a = l.speaker === "boss" ? { name: "You" } : (S.city.agents.find(x => x.id === l.speaker) || { name: l.speaker });
+  return `<div class="line${l.speaker === "boss" ? " boss" : ""}"><div class="avatar" style="background:${C[l.speaker] || "#888"}">${ICON[l.speaker] || "•"}</div><div><b style="color:${C[l.speaker]}">${esc(a.name)}</b><p>${esc(l.text)}</p></div></div>`;
+}
+// The boss speaks up: the rest of the meeting so far is shown at once, then the team answers you
+$("#speak").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("#speak-in").value.trim(), rec = S.meetRec;
+  if (!text || !rec || S.speaking) return;
+  S.speaking = true; $("#speak-go").disabled = true; $("#speak-in").value = "";
+  if (S.meetFlush) { S.meetFlush(); S.meetFlush = null; }
+  const T = $("#transcript");
+  T.insertAdjacentHTML("beforeend", meetLine({ speaker: "boss", text }));
+  T.insertAdjacentHTML("beforeend", `<div class="typing" id="meet-typing"><span></span><span></span><span></span></div>`);
+  seats("boss"); T.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  try {
+    const r = await api("/api/city/meeting/say", { id: rec.id, text });
+    $("#meet-typing")?.remove();
+    const turns = r.turns.slice(1);
+    for (const l of turns) {
+      seats(l.speaker); T.insertAdjacentHTML("beforeend", meetLine(l));
+      T.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      await new Promise(res => setTimeout(res, Math.min(2600, 700 + l.text.length * 14)));
+    }
+    seats(null);
+    rec.transcript.push(...r.turns);
+    if (r.memo) T.insertAdjacentHTML("beforeend", `<div class="note-line">📌 Sent to the whole team as a memo: “${esc(r.memo.text)}”</div>`);
+    if (r.new_ideas?.length) {
+      await refresh();
+      $("#room-ideas").insertAdjacentHTML("afterbegin", `<h5>Added from what you said (approved)</h5>` + r.new_ideas.map(i => ideaCard(S.city.ideas.find(x => x.id === i.id) || i)).join(""));
+      wireIdeas($("#room-ideas"));
+    }
+  } catch (err) { $("#meet-typing")?.remove(); T.insertAdjacentHTML("beforeend", `<div class="empty">${esc(err.message)}</div>`); }
+  S.speaking = false; $("#speak-go").disabled = false; $("#speak-in").focus();
+});
 $("#meeting-x").addEventListener("click", () => { $("#meeting").hidden = true; drawState(); });
 $("#btn-meet").addEventListener("click", () => startMeeting("weekly"));
 $("#due-go").addEventListener("click", () => startMeeting("weekly"));

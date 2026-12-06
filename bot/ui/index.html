@@ -152,6 +152,7 @@
       <div class="pipeline" id="pipeline"></div>
       <h3 class="plan-h">Meetings</h3>
       <div id="meetings"></div>
+      <div class="inbox-bar" id="inbox-bar"></div>
       <h3 class="plan-h plan-row">To do <button class="btn-mini main" id="draft-all" hidden>Draft all emails</button></h3>
       <p class="tiny" id="draft-all-note" hidden></p>
       <div id="tasks"></div>
@@ -206,6 +207,31 @@
           (e.g. kazumori.com) for free. With this key it also searches the web for the restaurant. A page only counts as
           theirs if it shows their name and their phone number or street address. Brave gives $5 of free searches a month
           (about 1,000 searches, roughly 2 per restaurant without a site) at api-dashboard.search.brave.com.</p>
+      </div>
+      <div class="card" id="google-card">
+        <label><b>Google account: Gmail replies + Calendar</b> <span class="tiny">(optional)</span></label>
+        <p class="tiny" id="google-status"></p>
+        <div id="google-setup">
+          <p class="tiny">Lets the app see replies from restaurants you emailed (read-only: it never sends, deletes or
+            changes email) and put booked calls on your Google Calendar with their own Meet link. One-time setup, about 10 minutes:</p>
+          <ol class="tiny steps">
+            <li>Go to console.cloud.google.com, create a project (any name), and enable the <b>Gmail API</b> and <b>Google Calendar API</b>.</li>
+            <li>OAuth consent screen (Google Auth Platform): choose <b>External</b>, fill in the app name and your email,
+              and add your own Gmail address under <b>Test users</b>.</li>
+            <li>Clients → Create client → type <b>Desktop app</b>. Copy the client ID and secret here, save, then Connect.</li>
+          </ol>
+          <div class="prof-grid">
+            <input id="g-id" class="wide" placeholder="OAuth client ID (…apps.googleusercontent.com)" autocomplete="off">
+            <input id="g-secret" class="wide" type="password" placeholder="OAuth client secret" autocomplete="off">
+          </div>
+        </div>
+        <div class="email-btns" style="margin-top:8px">
+          <button class="btn-mini" id="g-save">Save client</button>
+          <a class="btn-mini main" id="g-connect" href="/api/google/connect">Connect Google ↗</a>
+          <button class="btn-mini" id="g-disconnect" hidden>Disconnect</button>
+        </div>
+        <p class="tiny">Google shows an "unverified app" warning because this app is yours and not reviewed: click
+          Continue. Test apps sign out after about 7 days; the app tells you when to reconnect.</p>
       </div>
       <div class="card">
         <label for="cap-default"><b>Default Google requests per scan</b></label>

@@ -73,6 +73,30 @@ def check_build(b: dict) -> list[dict]:
     return out
 
 
+def check_replies(e: dict, t: dict, now: dt.datetime, counts: dict) -> list[dict]:
+    """Mistakes after you press Send: a reply left waiting, a time not confirmed, a bounce, an opt-out not honored."""
+    out, name = [], t["name"]
+    for r in e.get("replies") or []:
+        if r.get("handled") or r.get("kind") in ("auto_reply", "unsubscribe", "not_interested"):
+            continue
+        counts["planner"][0] += 1
+        hours = (now - dt.datetime.fromisoformat(r["at"])).total_seconds() / 3600
+        if hours >= 24:
+            counts["planner"][1] += 1
+            out.append(_flag("high", "planner", f"{name}: reply waiting {int(hours // 24)} day(s)",
+                             "They answered and haven't heard back. A fast answer is the best chance to book the call.", **t))
+        elif hours >= 4:
+            out.append(_flag("medium", "planner", f"{name}: reply waiting {int(hours)} hours", "Your drafted answer is in the Plan tab.", **t))
+    m = e.get("meeting") or {}
+    if m.get("needs_confirm") and e.get("status") == "meeting":
+        out.append(_flag("medium", "planner", f"{name}: call time not confirmed", "They suggested a time; send them the confirmation.", **t))
+    if e.get("bounced") and e.get("status") == "sent":
+        out.append(_flag("medium", "writer", f"{name}: email bounced", f"{e.get('to')} doesn't work. Find another way to reach them.", **t))
+    if e.get("do_not_contact") and e.get("status") != "not_interested":
+        out.append(_flag("high", "planner", f"{name}: asked not to be emailed", "They unsubscribed but the lead is still open. Close it: the law requires it.", **t))
+    return out
+
+
 def run(now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now()
     flags, emails = [], []
@@ -117,6 +141,7 @@ def run(now: dt.datetime | None = None) -> dict:
                     counts["planner"][1] += 1
                     flags.append(_flag("low", "planner", f"{b['name']}: meeting outcome not recorded", "Mark it won or not interested.",
                                        scan_id=d.name, slug=b["slug"], key=k, name=b["name"]))
+                flags += check_replies(e, {"scan_id": d.name, "slug": b["slug"], "key": k, "name": b["name"]}, now, counts)
     # Emails that read alike aren't tailored
     for i in range(len(emails)):
         for j in range(i + 1, len(emails)):

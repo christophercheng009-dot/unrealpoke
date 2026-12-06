@@ -49,3 +49,9 @@ Edit it freely: the next draft follows whatever it says.
 ## Required in every email (the drafter adds these itself)
 - Your name, business name and a real mailing address.
 - A plain way to opt out ("reply 'no thanks' and I won't email again"). US CAN-SPAM requires both.
+
+## Replies
+- Answer within a few hours on business days; a fast answer is the best chance to book the call.
+- Offer 2–3 specific times between lunch and dinner service (about 2:30–4:30 pm, Tuesday to Friday), or a quick call.
+- Answer their question plainly. Price only if they ask: $400–600 one-time, optional monthly hosting and updates.
+- "No thanks": thank them in one line and close the lead. "Unsubscribe" / "stop": no reply needed, never email again.

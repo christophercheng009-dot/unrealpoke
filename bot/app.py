@@ -268,6 +268,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_page(self, html: str):
+        body = ("<!DOCTYPE html><meta charset='utf-8'><title>Restaurant Scout</title>"
+                "<body style='font:16px system-ui;max-width:560px;margin:80px auto;padding:0 20px;line-height:1.5'>" + html).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def send_file(self, path: Path):
         if not path.is_file():
             return self.send_json({"error": "not found"}, 404)
@@ -314,6 +323,33 @@ class Handler(BaseHTTPRequestHandler):
                 d = safe_scan_dir(parts[2]) if len(parts) > 3 else None
                 f = (d / parts[3]).resolve() if d else None
                 return self.send_file(f) if f and d in f.parents else self.send_json({}, 404)
+            if p == "/api/google/connect":   # off to Google's sign-in page; it comes back to /api/google/callback
+                from mailer import google
+                load_env(override=True)
+                try:
+                    url = google.auth_url(f"http://127.0.0.1:{self.server.server_address[1]}/api/google/callback")
+                except google.NotConnected as e:
+                    return self.send_page(f"<h2>{e}</h2><p><a href='/'>Back to Settings</a></p>")
+                self.send_response(302)
+                self.send_header("Location", url)
+                self.end_headers()
+                return
+            if p == "/api/google/callback":
+                from mailer import google
+                if q.get("error"):
+                    return self.send_page(f"<h2>Google sign-in was cancelled</h2><p>{q['error']}</p><p><a href='/'>Back to the app</a></p>")
+                try:
+                    vals = google.finish_sign_in(q.get("code", ""), q.get("state", ""))
+                except google.NotConnected as e:
+                    return self.send_page(f"<h2>Couldn't connect Google</h2><p>{e}</p><p><a href='/'>Back to the app</a></p>")
+                save_env(vals)
+                from team.activity import log as feed
+                feed("planner", f"Connected to your Google account ({vals.get('GOOGLE_ACCOUNT_EMAIL') or 'Gmail'}): I'll watch for replies "
+                     "and put calls on your calendar.", "done")
+                threading.Thread(target=_inbox_once, daemon=True).start()
+                return self.send_page("<h2>Google is connected ✓</h2><p>Restaurant Scout can now see replies from the restaurants you "
+                                      "email and put calls on your Google Calendar. It never sends email.</p>"
+                                      "<p><a href='/'>Back to the app</a></p>")
             if p == "/api/city":
                 return self.send_json(city_state())
             if p == "/api/city/daily":
@@ -356,6 +392,7 @@ class Handler(BaseHTTPRequestHandler):
                                 ("calendar", "SCOUT_CALENDAR_URL"), ("preview_base", "SCOUT_PREVIEW_BASE"),
                                 ("meet", "SCOUT_MEET_URL"))} | {"meet": os.environ.get("SCOUT_MEET_URL") or os.environ.get("SCOUT_ZOOM_URL", "")},
                     "has_brave": bool(os.environ.get("BRAVE_SEARCH_API_KEY")),
+                    "google": google_status(),
                     "brave_hint": (os.environ.get("BRAVE_SEARCH_API_KEY") or "")[-4:],
                     "max_google_calls": int(os.environ.get("SCOUT_MAX_GOOGLE_CALLS") or 40),
                     "running": JOB.running, "job": JOB.id,
@@ -499,6 +536,14 @@ class Handler(BaseHTTPRequestHandler):
                                                        use_claude=b.get("claude", True)))
                 finally:
                     CITY["meeting_busy"] = False
+            if p == "/api/city/meeting/say":
+                txt = str(b.get("text", "")).strip()
+                if not txt:
+                    return self.send_json({"error": "Say something first"}, 400)
+                try:
+                    return self.send_json(meeting.respond(str(b.get("id", "")), txt))
+                except KeyError:
+                    return self.send_json({"error": "That meeting isn't saved"}, 404)
             if p == "/api/city/idea":
                 try:
                     it = meeting.decide(b.get("id", ""), b.get("decision", ""), str(b.get("note", "")))
@@ -506,6 +551,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "Idea not found"}, 404)
                 return self.send_json({**it, "task": meeting.task_prompt(it)})
             return self.send_json({"error": "not found"}, 404)
+        if p == "/api/google/save":
+            vals = {k: " ".join(str(b.get(f) or "").split()) for k, f in
+                    (("GOOGLE_OAUTH_CLIENT_ID", "client_id"), ("GOOGLE_OAUTH_CLIENT_SECRET", "client_secret")) if f in b}
+            if b.get("disconnect"):
+                vals.update(GOOGLE_REFRESH_TOKEN="", GOOGLE_ACCOUNT_EMAIL="")
+            save_env(vals)
+            from mailer import google
+            return self.send_json(google.status())
+        if p == "/api/inbox/check":
+            from mailer import inbox
+            load_env(override=True)
+            return self.send_json(inbox.check())
         if p in ("/api/meeting", "/api/outcome", "/api/followed_up"):
             from planner import plan as pl
             d, slug = safe_scan_dir(b.get("scan_id", "")), b.get("slug", "")
@@ -514,7 +571,8 @@ class Handler(BaseHTTPRequestHandler):
             load_env(override=True)
             try:
                 if p == "/api/meeting":
-                    return self.send_json(pl.book(d.name, slug, b["when"], int(b.get("minutes") or 20), str(b.get("notes", ""))))
+                    return self.send_json(pl.book(d.name, slug, b["when"], int(b.get("minutes") or 20), str(b.get("notes", "")),
+                                                  send_invite=bool(b.get("send_invite"))))
                 if p == "/api/outcome":
                     return self.send_json(pl.set_outcome(d.name, slug, b.get("outcome", "")))
                 return self.send_json(pl.mark_followed_up(d.name, slug))
@@ -591,6 +649,33 @@ def open_window(url: str) -> None:
     webbrowser.open(url)
 
 
+def google_status() -> dict:
+    from mailer import google, inbox
+    return {**google.status(), "last_check": inbox.STATE["last"], "checking": inbox.STATE["running"],
+            "check_error": inbox.STATE["error"], "every_min": INBOX_EVERY // 60}
+
+
+INBOX_EVERY = 600   # seconds between automatic reply checks
+
+
+def _inbox_once():
+    from mailer import google, inbox
+    load_env(override=True)
+    if google.connected():
+        try:
+            inbox.check()
+        except Exception as e:   # never let the background check take the app down
+            inbox.STATE["error"] = str(e)[:200]
+
+
+def _inbox_loop():
+    import time as _t
+    _t.sleep(20)
+    while True:
+        _inbox_once()
+        _t.sleep(INBOX_EVERY)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Restaurant Scout desktop app")
     ap.add_argument("--port", type=int, default=8765)
@@ -606,6 +691,7 @@ def main():
     print("Keep this window open while you use the app. Close it (or press Ctrl+C) to quit.")
     if not args.no_open:
         threading.Timer(0.6, open_window, args=(url,)).start()
+    threading.Thread(target=_inbox_loop, daemon=True).start()   # watches Gmail for replies when Google is connected
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

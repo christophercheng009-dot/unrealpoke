@@ -36,6 +36,23 @@ and Your HQ (today's plan and The Scout City Daily).
 - `team/chat.py`: talk to any bot. They read real data through tools and can only *propose* actions (scan, build,
   draft, book, meeting) as cards the boss approves.
 
+## Gmail and Google Calendar (`mailer/google.py`, `mailer/inbox.py`)
+
+The owner signs in once (Settings → Google account) with their own Google Cloud OAuth client (Desktop app). Tokens
+live only in `.env`. Gmail access is **read-only** and only searches mail to and from restaurants we emailed.
+- Every 10 minutes (and "Check replies now" in the Plan tab): finds the sent email in Sent Mail (marks it sent),
+  bounces, and replies (their address, or their own domain unless it's a free-mail domain). Each reply is classified
+  (Claude with a key, rules without): interested, time proposed, question, not interested, unsubscribe, auto-reply.
+- **Unsubscribe or "no thanks" closes the lead**; unsubscribe also sets `do_not_contact` (no follow-ups, ever).
+- A proposed time that's free on the calendar is pencilled in (`needs_confirm`) and put on Google Calendar with its own
+  Meet link. **No invite goes to the restaurant** unless the owner ticks it when booking.
+- Everything else becomes a Plan task with a drafted answer (open times between lunch and dinner, Meet link). The owner
+  copies it, replies in Gmail and presses Send. When their answer shows up in the thread, the task clears.
+- Calendar changes flow back: a moved event moves the meeting, a deleted one reopens the lead.
+- The Manager flags replies waiting 4h+/24h+, unconfirmed times, bounces, and an opt-out that wasn't closed.
+- Meetings: the boss can speak up in the meeting room. The team answers; a requested change becomes an approved idea,
+  and a standing instruction becomes a memo.
+
 `playbook.md` holds the sales side (pricing, pitch, email rules). Read it before changing anything customer-facing.
 
 ## Rules (decided with the owner; don't undo them without asking)

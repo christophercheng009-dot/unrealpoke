@@ -340,3 +340,9 @@ textarea:focus{border-color:var(--radar)}
 .task .tb small{color:var(--muted);font-size:.78rem}
 .task .tbtns{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .task.past{opacity:.7}
+
+.inbox-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.their-reply{margin:8px 0;padding:8px 12px;border-left:3px solid var(--accent,#34d399);background:rgba(255,255,255,.04);border-radius:6px;font-size:.82rem;white-space:pre-wrap;color:inherit}
+.task textarea.answer{width:100%;margin-top:4px;background:rgba(255,255,255,.04);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 10px;font:inherit;font-size:.84rem;resize:vertical}
+.steps{margin:6px 0 8px 18px;display:grid;gap:4px}
+.err-text{color:#f87171}

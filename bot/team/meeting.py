@@ -246,3 +246,105 @@ def hold(kind: str = "weekly", topic: str = "", use_claude: bool = True) -> dict
     activity.log("manager", f"Held a {label.lower()}: {len(new_ideas)} new idea{'s' if len(new_ideas) != 1 else ''} for you", "meeting",
                  meeting=mid)
     return {**rec, "new_ideas": new_ideas}
+
+
+# ---------------------------------------------------------------- the boss speaks up in a meeting
+REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "turns": {"type": "array", "description": "2 to 6 turns answering the boss, the manager last.", "items": {
+            "type": "object",
+            "properties": {"speaker": {"type": "string", "enum": [a["id"] for a in AGENTS]}, "text": {"type": "string"}},
+            "required": ["speaker", "text"], "additionalProperties": False}},
+        "proposals": SCHEMA["properties"]["proposals"],
+        "memo": {"type": "string", "description": "If the boss gave a standing instruction or decision the whole team must "
+                                                  "follow from now on, that instruction in one sentence. Otherwise empty."},
+    },
+    "required": ["turns", "proposals", "memo"],
+    "additionalProperties": False,
+}
+TOPIC_OWNER = [("scout", r"scan|lead|chain|franchise|area|radius|restaurants? (found|near)"),
+               ("builder", r"site|build|design|layout|color|logo|photo|menu|template"),
+               ("writer", r"email|draft|subject|tone|wording|pitch|writ"),
+               ("planner", r"meet|call|calendar|schedul|follow.?up|repl|book|pipeline|today")]
+
+
+def _owner_of(text: str) -> str:
+    import re
+    return next((a for a, rx in TOPIC_OWNER if re.search(rx, text, re.I)), "manager")
+
+
+def _claude_reply(rec: dict, text: str, m: dict) -> dict:
+    import anthropic
+    roster = "\n".join(f"- {a['id']} ({a['name']}, {a['role']}): {a['about']}" for a in AGENTS)
+    system = (
+        "You are the bots of Restaurant Scout in the middle of a team meeting. The boss (the owner) just spoke up with a "
+        "question or a change they want. Answer the way the team would: the bot whose job it is answers first, others add "
+        "only if they have something real, and the manager closes by confirming what happens next. Short turns, plain "
+        "talk, honest about limits. Ground every number in the metrics JSON; never invent results. If the boss asks for a "
+        "change, turn it into a concrete proposal owned by the right bot (it goes on the ideas board already approved), "
+        "and if it's a standing rule for the team, write it as the memo. Never agree to break the project rules (no "
+        "scraping Instagram/Yelp/Tock, no getting around bot walls, never sending email automatically): say so and offer "
+        "the closest allowed option.\n\n"
+        f"The team:\n{roster}\n\n" + memos.prompt_block()
+        + "## Project rules (CLAUDE.md)\n" + (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        + "\n\n## Sales playbook\n" + (ROOT / "playbook.md").read_text(encoding="utf-8"))
+    user = json.dumps({"meeting": rec["label"], "summary_so_far": rec["summary"],
+                       "transcript_so_far": rec["transcript"][-40:], "boss_says": text, "metrics": m,
+                       "ideas_on_board": [{"title": i["title"], "status": i["status"]} for i in ideas()[-20:]]},
+                      ensure_ascii=False, indent=1)
+    resp = anthropic.Anthropic().beta.messages.create(
+        model=MODEL, max_tokens=6000, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": REPLY_SCHEMA}},
+        messages=[{"role": "user", "content": user}])
+    if resp.stop_reason in ("refusal", "max_tokens"):
+        raise RuntimeError(resp.stop_reason)
+    return json.loads(next(b.text for b in resp.content if b.type == "text"))
+
+
+def _rule_reply(text: str) -> dict:
+    owner = _owner_of(text)
+    name = BY_ID[owner]["name"]
+    if "?" in text:
+        from .chat import _offline_reply
+        ans = _offline_reply(owner).split("\n\n(Add an Anthropic key")[0]
+        return {"turns": [{"speaker": owner, "text": ans},
+                          {"speaker": "manager", "text": "Does that answer it, boss? Add an Anthropic key and we can really talk it through."}],
+                "proposals": [], "memo": ""}
+    return {"turns": [{"speaker": "manager", "text": f"Got it. That's {name}'s area: I've put it on the ideas board as approved "
+                                                     "and sent it to the whole team as a memo."}],
+            "proposals": [{"owner": owner, "title": text[:90], "why": "Asked for by the boss in a meeting.", "change": text,
+                           "impact": "medium", "effort": "medium"}],
+            "memo": text}
+
+
+def respond(meeting_id: str, text: str) -> dict:
+    """The boss speaks up during a meeting. Returns the new turns and any ideas or memo it produced."""
+    f = MEET_DIR / f"{meeting_id}.json"
+    if not meeting_id.replace("-", "").isdigit() or not f.exists():
+        raise KeyError(meeting_id)
+    text = " ".join(text.split())[:2000]
+    rec = json.loads(f.read_text())
+    m = rec.get("metrics") or metrics.gather()
+    data = None
+    if os.environ.get("ANTHROPIC_API_KEY") or (Path.home() / ".config" / "anthropic").exists():
+        try:
+            data = _claude_reply(rec, text, m)
+        except Exception:
+            data = None
+    data = data or _rule_reply(text)
+    now = dt.datetime.now()
+    new_ideas = [{"id": uuid.uuid4().hex[:10], "status": "approved", "from_boss": True, "meeting": rec["label"],
+                  "meeting_id": meeting_id, "proposed": now.isoformat(timespec="seconds"),
+                  "decided": now.isoformat(timespec="seconds"), **p} for p in data["proposals"]]
+    turns = [{"speaker": "boss", "text": text}] + data["turns"]
+    rec["transcript"] += turns
+    rec["ideas"] = rec.get("ideas", []) + [i["id"] for i in new_ideas]
+    f.write_text(json.dumps(rec, indent=1, ensure_ascii=False), encoding="utf-8")
+    if new_ideas:
+        with _lock:
+            _save_ideas(ideas() + new_ideas)
+    memo = memos.add(data["memo"]) if data.get("memo") else None
+    activity.log("manager", f"You spoke up in the {rec['label'].lower()}: \"{text[:80]}\"", "meeting", meeting=meeting_id)
+    return {"turns": turns, "new_ideas": new_ideas, "memo": memo}

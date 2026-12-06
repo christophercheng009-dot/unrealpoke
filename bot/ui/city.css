@@ -147,3 +147,10 @@ h5{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mu
 .toast.err{border-color:var(--bad);color:var(--bad)}
 @media(max-width:900px){.pipe{display:none}.feed{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.speak{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;margin-top:14px;padding:10px;border:1px solid rgba(251,191,36,.35);border-radius:14px;background:rgba(251,191,36,.06)}
+.speak .avatar{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#0b1020;font-weight:700}
+.speak input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit;font-size:.88rem;outline:0}
+.speak input:focus{border-color:#fbbf24}
+.line.boss div p{color:#fde68a}
+.note-line{font-size:.8rem;color:#c4b5fd;padding:6px 0 0 46px}

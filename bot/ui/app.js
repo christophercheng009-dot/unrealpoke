@@ -503,8 +503,31 @@ async function loadState() {
   $("#opt-cap").value = [20, 40, 80, 150].includes(S.cap) ? S.cap : 40;
   $("#cap-default").value = $("#opt-cap").value;
   capNote();
+  googleCard(st.google || {});
   return st;
 }
+// Google account: Gmail replies (read-only) + Calendar
+function googleCard(g) {
+  $("#google-status").innerHTML = g.connected
+    ? `Connected as <b>${esc(g.account || "your Google account")}</b>. Checking replies every ${g.every_min || 10} min.`
+      + (g.error || g.check_error ? ` <span class="err-text">${esc(g.error || g.check_error)}</span>` : "")
+    : g.has_client ? "Client saved. Click Connect Google to sign in." : "Not connected.";
+  $("#google-setup").hidden = !!g.connected;
+  $("#g-connect").textContent = g.connected ? "Reconnect ↗" : "Connect Google ↗";
+  $("#g-connect").hidden = !g.has_client;
+  $("#g-save").hidden = !!g.connected;
+  $("#g-disconnect").hidden = !g.connected;
+}
+$("#g-save").addEventListener("click", async () => {
+  const client_id = $("#g-id").value.trim(), client_secret = $("#g-secret").value.trim();
+  if (!client_id || !client_secret) return toast("Paste both the client ID and the client secret", true);
+  try { googleCard(await api("/api/google/save", { client_id, client_secret })); $("#g-secret").value = ""; toast("Saved. Now click Connect Google"); }
+  catch (err) { toast(err.message, true); }
+});
+$("#g-disconnect").addEventListener("click", async () => {
+  if (!confirm("Disconnect Google? The app stops watching for replies and adding calls to your calendar.")) return;
+  googleCard(await api("/api/google/save", { disconnect: true })); toast("Disconnected");
+});
 $("#save-settings").addEventListener("click", async () => {
   const body = { max_google_calls: +$("#cap-default").value };
   if ($("#key").value.trim()) body.google_key = $("#key").value.trim();
@@ -537,8 +560,8 @@ function show(v) {
 $$(".rail-btn").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
 
 /* ------------------------------------------------------------ planner */
-const TASK_ICON = { prep: "📅", reply: "💬", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
-const TASK_BTN = { prep: "Open", reply: "Book meeting", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Send in Gmail ↗", draft: "Draft email", build: "Build site" };
+const TASK_ICON = { prep: "📅", reply: "💬", confirm: "🗓️", bounce: "⚠️", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
+const TASK_BTN = { prep: "Open", reply: "Book meeting", confirm: "Copy answer & open Gmail ↗", bounce: "Open lead", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Send in Gmail ↗", draft: "Draft email", build: "Build site" };
 async function loadPlan() {
   let P;
   try { P = await api("/api/plan"); } catch (err) { toast(err.message, true); return; }
@@ -553,10 +576,21 @@ async function loadPlan() {
       <button class="btn-mini" data-out="${i}">Outcome</button></div></div>`).join("")
     : `<p class="tiny">No meetings booked yet. When a restaurant replies with a time, book it from their email box or the To-do list.</p>`;
   $("#tasks").innerHTML = P.tasks.length ? P.tasks.map((t, i) => `
-    <div class="task"><div class="ti">${TASK_ICON[t.kind] || "•"}</div><div class="tb"><b>${esc(t.title)}</b><small>${esc(t.why)} · ${esc(t.scan)}</small></div>
-      <div class="tbtns"><button class="btn-mini main" data-task="${i}">${TASK_BTN[t.kind] || "Open"}</button></div></div>`).join("")
+    <div class="task"><div class="ti">${TASK_ICON[t.kind] || "•"}</div><div class="tb"><b>${esc(t.title)}</b><small>${esc(t.why)} · ${esc(t.scan)}</small>
+      ${t.reply?.text ? `<blockquote class="their-reply">${esc(t.reply.text.slice(0, 600))}</blockquote>` : ""}
+      ${t.reply?.suggested_reply ? `<label class="tiny">Your answer (edit if you like)</label><textarea class="answer" data-ans="${i}" rows="7">${esc(t.reply.suggested_reply)}</textarea>` : ""}</div>
+      <div class="tbtns">${t.reply?.link ? `<button class="btn-mini main" data-answer="${i}">Copy answer &amp; open Gmail ↗</button>` : ""}
+        ${t.reply?.link && t.kind === "reply" ? `<button class="btn-mini" data-task="${i}">Book call</button>` : `<button class="btn-mini${t.reply?.link ? "" : " main"}" data-task="${i}">${TASK_BTN[t.kind] || "Open"}</button>`}</div></div>`).join("")
     : `<p class="tiny">Nothing to do. Run a scan to find new leads.</p>`;
   $$("#tasks [data-task]").forEach(btn => btn.addEventListener("click", () => doTask(P.tasks[+btn.dataset.task])));
+  // Replies: copy your answer, open their email in Gmail, then press Reply, paste and Send yourself
+  $$("#tasks [data-answer]").forEach(btn => btn.addEventListener("click", async () => {
+    const t = P.tasks[+btn.dataset.answer], txt = $(`#tasks [data-ans="${btn.dataset.answer}"]`)?.value || "";
+    window.open(t.reply.link, "_blank");
+    await navigator.clipboard.writeText(txt).catch(() => {});
+    toast("Answer copied. In Gmail press Reply, paste (⌘V) and Send. The app notices once you've answered.");
+  }));
+  inboxBar();
   const drafts = P.tasks.filter(t => t.kind === "draft");
   const da = $("#draft-all");
   if (!S.draftingAll) { da.hidden = !drafts.length; da.disabled = false; da.textContent = `Draft all emails (${drafts.length})`; }
@@ -580,6 +614,23 @@ async function draftAll(list) {
     + (failed.length ? ` Couldn't draft: ${failed.join("; ")}` : "");
   toast(`${ok} email${ok === 1 ? "" : "s"} drafted`, !!failed.length && !ok);
   loadPlan();
+}
+function inboxBar() {
+  const g = S.state?.google || {}, bar = $("#inbox-bar");
+  if (!bar) return;
+  if (!g.connected) { bar.innerHTML = `<p class="tiny">Connect your Google account in <a href="#" data-goto="settings">Settings</a> and the Planner watches Gmail for replies and books calls on your calendar.</p>`; }
+  else {
+    const last = g.last_check ? new Date(g.last_check).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "not yet";
+    bar.innerHTML = `<p class="tiny inbox-row">📬 Watching Gmail for replies · last checked ${last}${g.check_error ? ` · <span class="err-text">${esc(g.check_error)}</span>` : ""}
+      <button class="btn-mini" id="check-now">${g.checking ? "Checking…" : "Check replies now"}</button></p>`;
+    $("#check-now").onclick = async () => {
+      $("#check-now").textContent = "Checking…";
+      try { const r = await api("/api/inbox/check", {}); toast(r.error || (r.notes?.length ? r.notes[0] : `Checked ${r.checked || 0} restaurants: nothing new`), !!r.error); }
+      catch (err) { toast(err.message, true); }
+      await loadState(); loadPlan();
+    };
+  }
+  $$("#inbox-bar [data-goto]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); show(a.dataset.goto); }));
 }
 async function openLead(t) {
   if (S.scanId !== t.scan_id) await openScan(t.scan_id);
@@ -605,6 +656,7 @@ async function doTask(t) {
     return;
   }
   if (t.kind === "reply") return bookMeeting(t);
+  if (t.kind === "confirm" || t.kind === "bounce") return openLead(t);
   if (t.kind === "outcome") return recordOutcome(t);
   if (t.kind === "build") { if (S.scanId !== t.scan_id) await openScan(t.scan_id); S.scanId = t.scan_id; return queueBuilds([t.key]); }
   return openLead(t);
@@ -615,9 +667,12 @@ async function bookMeeting(t) {
   const iso = when.trim().replace(" ", "T");
   const minutes = +(prompt("How long, in minutes?", "20") || 20);
   const notes = prompt("Any notes for the call? (optional)") || "";
+  const g = S.state?.google?.connected;
+  const send_invite = g && !!S.builds[t.key]?.email?.to &&
+    confirm("It goes on your Google Calendar with a Meet link.\n\nAlso email the calendar invite to the restaurant? (OK = send invite, Cancel = just my calendar)");
   try {
-    await api("/api/meeting", { scan_id: t.scan_id, slug: t.slug, when: iso, minutes, notes });
-    toast("Meeting booked. Click 'Add to calendar' for the invite.");
+    await api("/api/meeting", { scan_id: t.scan_id, slug: t.slug, when: iso, minutes, notes, send_invite });
+    toast(g ? `Booked and added to your Google Calendar${send_invite ? "; invite sent to them" : ""}.` : "Meeting booked. Click 'Add to calendar' for the invite.");
     if (S.builds[t.key]?.email) S.builds[t.key].email.status = "meeting";
     loadPlan();
   } catch (err) { toast(err.message, true); }
