@@ -36,7 +36,7 @@ DIRECTORY_HOSTS = ("hey-restaurants.com", "restaurantji.com", "restaurantguru.co
                    "happycow.net", "wanderlog.com", "reddit.com", "pinterest.com", "xiaohongshu.com", "dianping.com",
                    "restaurants.com", "menupix.com", "openmenu.com", "seemenu.com", "restaurantclicks.com",
                    "local.yahoo.com", "superpages.com", "citysearch.com", "birdeye.com", "yably.com", "storeboard.com",
-                   "allbiz.com", "find-open.com", "usarestaurants.info", "restaurantsnapshot.com", "menuandprice.com")
+                   "allbiz.com", "find-open.com", "weeblyte.com", "restaurantnetwork.com", "usarestaurants.info", "restaurantsnapshot.com", "menuandprice.com")
 GENERIC = {"restaurant", "restaurants", "the", "and", "cafe", "kitchen", "grill", "bar", "house", "food", "bistro",
            "express", "inc", "llc", "co", "of", "a", "at", "in", "eatery", "shop", "bakery", "noodle", "noodles", "sushi",
            "taco", "tacos", "pizza", "bbq", "thai", "chinese", "japanese", "korean", "mexican", "indian", "tea", "coffee"}
@@ -45,7 +45,7 @@ GENERIC = {"restaurant", "restaurants", "the", "and", "cafe", "kitchen", "grill"
 # Auto-made "websites": one subdomain per restaurant on a generic restaurant domain,
 # e.g. kazu-mori.hey-restaurants.com, ajisenramentemplecity.restaurants-us.com.
 GENERIC_HOST_RX = re.compile(r"^[^.]+\.(?:(?:hey|top|best|local|find|my|the|all|us|usa)-?)?"
-                             r"(?:restaurants?|menus?|eateries|dining|foods?)(?:-?(?:us|usa|online|guide|near|hub|info|list|world))?\.[a-z.]+$")
+                             r"(?:restaurants?|menus?|eateries|dining|foods?)(?:-?(?:[a-z]{2}|usa|online|guide|near|hub|info|list|world))?\.[a-z.]+$")
 # What a directory page says that the restaurant's own site never would.
 DIRECTORY_TEXT_RX = re.compile(r"claim (this|your) (business|listing|restaurant)|is this your (business|restaurant)|"
                                r"find (top|the best) restaurants near you|restaurants near (me|you)|"
