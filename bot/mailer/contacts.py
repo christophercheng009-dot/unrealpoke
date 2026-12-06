@@ -147,7 +147,12 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
                 re.search(r"contact|message|inquir|get in touch", text, re.I):
             form = final or url
         low = text.lower()
+        page_host = _host(final or url)
         for e in emails_in(text):
+            dom = e.split("@")[1]
+            if page_host and page_host != own_host and (dom == page_host or page_host.endswith("." + dom)) \
+                    and not _related(e, name, own_host):
+                continue   # a listing site's own address (hello@listing-site.com), not the restaurant's
             at = low.find(e)
             near = low[max(0, at - 160): at + 60] if at >= 0 else ""
             owner = bool(re.search(r"\bowner|chef|founder|proprietor|general manager\b", near))
@@ -177,11 +182,24 @@ def find_contact(b: dict, use_search: bool = True) -> dict:
     key = os.environ.get("BRAVE_SEARCH_API_KEY", "")
     if use_search and key and not any(x["confidence"] in ("high", "good") for x in found.values()):
         core = core_name(name)
-        opened = 0
-        for q in (f'"{core}" {town} email', f'"{core}" {town} contact owner'):
+        plain = re.sub(r"\s+", " ", re.sub(r"[^\x00-\x7f]+", " ", name)).strip(" .,-") or core
+        words = [w for w in core.lower().split() if len(w) > 2]
+        opened, seen_sites = 0, set()
+        for q in (f"{plain} {town} email", f"{plain} {town} contact"):
             checked.append(f"web search: {q}")
             for x in brave_search(q, key):
                 u = x.get("url", "")
+                h = _host(u)
+                # their own site that the scan missed (e.g. mizuritea.com): read its contact pages too
+                if not own and _fetchable(u) and h not in seen_sites and words and any(w in h.replace("-", "") for w in words) \
+                        and not any(d in h for d in JUNK_DOMAINS):
+                    seen_sites.add(h)
+                    base = f"https://{urlparse(u).netloc}/"
+                    final, text, _ = _page(s, base)
+                    if text and matches(text, name, phone, address, h):
+                        checked.append(f"their site ({h})")
+                        for pth in ("",) + CONTACT_PATHS[:4]:
+                            scan_page(urljoin(base, pth), f"their website ({h}{'/' + pth if pth else ''})", False)
                 snippet = " ".join([x.get("title", ""), x.get("description", "")] + list(x.get("extra_snippets") or []))
                 snippet = re.sub(r"<[^>]+>", "", snippet)
                 for e in emails_in(snippet):
