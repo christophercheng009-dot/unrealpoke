@@ -767,8 +767,12 @@ function brandBox(k) {
       <div class="logo-row">${f ? `<img class="logo-prev" src="/reports/${encodeURIComponent(S.scanId)}/brand/${encodeURIComponent(f)}?v=${encodeURIComponent(st.updated || "")}" alt="Their logo">
         <button class="btn-mini" id="logo-remove">Remove</button>` : ""}
         <label class="btn-mini">${f ? "Replace logo" : "⬆ Upload their logo"}<input type="file" id="logo-in" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label></div>
-      <label for="notes-in"><b>Brand notes</b> <small>Small details to get right, e.g. "the joined TT in NEST is their signature mark"</small></label>
-      <textarea id="notes-in" rows="2" placeholder="Anything special about their logo, colors or style">${esc(st.brand_notes || "")}</textarea>
+      <label><b>Their menu</b> <small>No menu online? Upload a clear photo of their printed menu. It's shown in the menu section, so make sure the prices are readable.</small></label>
+      <div class="logo-row">${st.menu_file ? `<img class="logo-prev" src="/reports/${encodeURIComponent(S.scanId)}/brand/${encodeURIComponent(st.menu_file)}?v=${encodeURIComponent(st.updated || "")}" alt="Their menu">
+        <button class="btn-mini" id="menu-remove">Remove</button>` : ""}
+        <label class="btn-mini">${st.menu_file ? "Replace menu photo" : "⬆ Upload their menu"}<input type="file" id="menu-in" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+      <label for="notes-in"><b>Brand notes</b> <small>Small details to get right, e.g. "the joined TT in NEST is their signature mark", "drinks first", "never say 'hungry'"</small></label>
+      <textarea id="notes-in" rows="2" placeholder="Anything special about their logo, colors, style or words to avoid">${esc(st.brand_notes || "")}</textarea>
     </div>`;
 }
 function buildSection(k, a) {
@@ -920,21 +924,25 @@ function wireBuild(k) {
   if (box) box.addEventListener("change", saveLinks);
   const notes = $("#notes-in");
   if (notes) notes.addEventListener("change", () => saveLead(k, { brand_notes: notes.value }, true));
-  $("#logo-in")?.addEventListener("change", async e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (f.size > 5e6) return toast("Use a logo file under 5 MB", true);
-    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
-    try {
-      const r = await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, logo_data: data });
-      S.status[k] = { ...(S.status[k] || {}), logo_file: r.logo_file, updated: String(Date.now()) };
-      toast(S.builds[k] ? "Logo saved: press Rebuild to feature it on the site" : "Logo saved: it'll be featured when you build the site");
-      renderDetail(k);
-    } catch (err) { toast(err.message, true); }
-  });
-  $("#logo-remove")?.addEventListener("click", async () => {
-    await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, logo_remove: true });
-    delete S.status[k].logo_file; toast("Logo removed"); renderDetail(k);
-  });
+  // Their logo and a photo of their menu: same upload, saved per lead for the builder
+  for (const [what, max, saved] of [["logo", 5e6, "Logo saved: press Rebuild to feature it on the site"],
+                                    ["menu", 1e7, "Menu photo saved: press Rebuild to show it on the site"]]) {
+    $(`#${what}-in`)?.addEventListener("change", async e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > max) return toast(`Use a ${what} file under ${max / 1e6} MB`, true);
+      const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+      try {
+        const r = await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, [`${what}_data`]: data });
+        S.status[k] = { ...(S.status[k] || {}), [`${what}_file`]: r[`${what}_file`], updated: String(Date.now()) };
+        toast(S.builds[k] ? saved : saved.replace(/press Rebuild.*/, "it'll be used when you build the site"));
+        renderDetail(k);
+      } catch (err) { toast(err.message, true); }
+    });
+    $(`#${what}-remove`)?.addEventListener("click", async () => {
+      await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, [`${what}_remove`]: true });
+      delete S.status[k][`${what}_file`]; toast(what === "logo" ? "Logo removed" : "Menu photo removed"); renderDetail(k);
+    });
+  }
   const lay = $("#layout-in");
   if (lay) lay.addEventListener("change", () => saveLead(k, { layout: lay.value }, true));
   const goSave = async () => { await saveLinks(); if (notes) await saveLead(k, { brand_notes: notes.value }, true); go(); };

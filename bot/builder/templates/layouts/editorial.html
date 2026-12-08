@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "parts.html" as p %}
+{% import "parts.html" as p with context %}
 {# Editorial: quiet and refined. Centered nameplate, split hero on plain paper, big serif intro,
    hairline rules, one large pull quote. For omakase, yakitori, wine bars, chef-driven and
    reservation-led restaurants. #}
@@ -195,12 +195,13 @@
   <div class="wrap">
     <div class="reveal">
       <span class="label">The menu</span>
-      <h2>From the kitchen</h2>
+      <h2>{{ w.menu_title or "From the kitchen" }}</h2>
       <p>{{ menu_blurb }}</p>
       <div class="btns">{{ p.menu_buttons(d, tel, takeaway) }}</div>
+      {{ p.menu_photo(d) }}
     </div>
     {% if gallery|length >= 4 or case_pics|length >= 4 %}
-    <div class="grid reveal">{% for ph in (case_pics if case_pics|length >= 4 else gallery)[:4] %}<img src="images/{{ ph.file }}" alt="Dish at {{ d.name }}" loading="lazy">{% endfor %}</div>
+    <div class="grid reveal">{% for ph in (case_pics if case_pics|length >= 4 else gallery)[:4] %}<img src="images/{{ ph.file }}" alt="{{ w.photo_word or "Dish at" }} {{ d.name }}" loading="lazy">{% endfor %}</div>
     {% endif %}
   </div>
 </section>

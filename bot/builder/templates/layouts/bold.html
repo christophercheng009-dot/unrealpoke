@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "parts.html" as p with context %}
 {# Bold: full-bleed photo hero, scrolling ticker, rating stamp, chunky shadowed review cards.
    Loud and confident: bars, grills, tacos, poke, burgers, late-night spots. #}
 {% block css %}
@@ -158,7 +159,7 @@
 </nav>
 
 <header class="hero" id="top">
-  <div class="hero-bg" role="img" aria-label="{% if hero %}Food at {{ d.name }}{% else %}{{ d.name }}{% endif %}"></div>
+  <div class="hero-bg" role="img" aria-label="{% if hero %}{{ w.photo_word or "Food at" }} {{ d.name }}{% else %}{{ d.name }}{% endif %}"></div>
   <div class="wrap">
     {{ p.hero_logo(d) }}
     <span class="eyebrow">{{ d.cuisine }} · {{ d.city }}</span>
@@ -191,7 +192,7 @@
     </div>
     {% if about_pics %}
     <div class="about-pics reveal{% if about_pics|length == 1 %} one{% endif %}">
-      <img class="p1" src="images/{{ about_pics[0].file }}" alt="Food and atmosphere at {{ d.name }}" loading="lazy">
+      <img class="p1" src="images/{{ about_pics[0].file }}" alt="{{ w.atmos_word or "Food and atmosphere at" }} {{ d.name }}" loading="lazy">
       {% if about_pics|length > 1 %}<img class="p2" src="images/{{ about_pics[1].file }}" alt="More from {{ d.name }}" loading="lazy">{% endif %}
       {% if d.rating %}<div class="stamp"><div><b>{{ d.rating }}★</b><small>on Google</small></div></div>{% endif %}
     </div>
@@ -213,16 +214,12 @@
 <section id="menu">
   <div class="wrap">
     <div class="sec-head reveal">
-      <div><span class="eyebrow">Menu</span><h2>What's cooking</h2></div>
+      <div><span class="eyebrow">Menu</span><h2>{{ w.menu_title or "What's cooking" }}</h2></div>
       <p>{{ menu_blurb }}</p>
     </div>
-    {% if case_pics %}<div class="case reveal">{% for p in case_pics %}<figure><img src="images/{{ p.file }}" alt="Dish at {{ d.name }}" loading="lazy"></figure>{% endfor %}</div>{% endif %}
-    <div class="menu-cta reveal">
-      {% if d.menu_url %}<a class="btn btn-ink" href="{{ d.menu_url }}" target="_blank" rel="noopener">View Full Menu</a>{% elif d.maps_url %}<a class="btn btn-ink" href="{{ d.maps_url }}" target="_blank" rel="noopener">See Menu &amp; Photos on Google</a>{% endif %}
-      {% if d.order_url %}<a class="btn btn-accent" href="{{ d.order_url }}" target="_blank" rel="noopener">Order Online</a>{% endif %}
-      {% if d.reserve_url %}<a class="btn btn-accent" href="{{ d.reserve_url }}" target="_blank" rel="noopener">Book a Table</a>{% endif %}
-      {% if d.phone %}<a class="btn btn-line" href="tel:{{ tel }}">{{ "Call to Order" if takeaway else "Call Us" }} · {{ d.phone }}</a>{% endif %}
-    </div>
+    {% if case_pics %}<div class="case reveal">{% for p in case_pics %}<figure><img src="images/{{ p.file }}" alt="{{ w.photo_word or "Dish at" }} {{ d.name }}" loading="lazy"></figure>{% endfor %}</div>{% endif %}
+    {{ p.menu_photo(d) }}
+    <div class="menu-cta reveal">{{ p.menu_buttons(d, tel, takeaway) }}</div>
   </div>
 </section>
 
@@ -254,8 +251,8 @@
   <div class="bg"></div>
   <div class="wrap">
     <span class="eyebrow">Catering &amp; events</span>
-    <h2>Feeding a crowd?</h2>
-    <p>Office lunches, parties and family gatherings. Tell us what you need and we'll take care of the food.</p>
+    <h2>{{ w.cater_title or "Feeding a crowd?" }}</h2>
+    <p>{{ w.cater_text or "Office lunches, parties and family gatherings. Tell us what you need and we'll take care of the food." }}</p>
     <a class="btn btn-accent" href="{{ d.catering_url }}" target="_blank" rel="noopener">Request Catering</a>
   </div>
 </section>
@@ -266,7 +263,7 @@
     <div class="visit reveal">
       <div class="info">
         <span class="eyebrow">Visit</span>
-        <h2>Come hungry</h2>
+        <h2>{{ w.visit_title or "Come hungry" }}</h2>
         <dl>
           <div class="row"><dt>Location</dt><dd>{{ d.address }}</dd></div>
           {% if hours_rows %}<div class="row full"><dt class="hours-dt"><span>Hours</span><span class="status open-now" hidden></span></dt>

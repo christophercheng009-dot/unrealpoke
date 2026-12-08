@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "parts.html" as p %}
+{% import "parts.html" as p with context %}
 {# Cozy: soft and friendly. Floating pill nav, tinted hero with a tilted photo collage and a round
    rating sticker, wavy dividers, rounded cards, speech-bubble reviews. For cafes, bakeries, boba,
    desserts and brunch spots. #}
@@ -168,6 +168,7 @@
     <div class="head reveal"><span class="eyebrow">Menu</span><h2>Our favorites</h2><p>{{ menu_blurb }}</p></div>
     {% set favs = (case_pics if case_pics|length >= 4 else (about_pics[1:] + gallery))[:4] %}
     {% if favs|length >= 2 %}<div class="favs reveal">{% for ph in favs %}<img src="images/{{ ph.file }}" alt="Favorite at {{ d.name }}" loading="lazy">{% endfor %}</div>{% endif %}
+    {{ p.menu_photo(d) }}
     <div class="menu-cta">{{ p.menu_buttons(d, tel, takeaway) }}</div>
   </div>
 </section>

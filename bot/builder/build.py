@@ -29,6 +29,7 @@ from builder import palette, reports
 from scanner.chains import lead_franchise_reason
 
 from . import changes as ch
+from . import wording as wd
 from .collect import gather
 from .theme import pick
 
@@ -174,12 +175,23 @@ def context(data: dict, theme: dict) -> dict:
     by_day, rows = hours_from(data)
     tel = re.sub(r"[^\d+]", "", data.get("phone_intl") or data.get("phone") or "")
 
+    # What kind of place it is decides the wording (builder/wording.py); the owner's Brand notes can push it further
+    notes = wd.from_notes(data.get("brand_notes", ""))
+    kind = wd.place_kind(data, notes)
+    w = wd.words(kind, data)
+    has_menu = bool(data.get("menu_url") or data.get("menu_image"))
+    menu_href = data.get("menu_url") or (f"images/{data['menu_image']}" if data.get("menu_image") else "")
+
     takeaway = any(x in (data.get("services") or []) for x in ("Takeout", "Delivery", "Curbside pickup"))
     book_first = data.get("reserve_url") and (not data.get("order_url") or not takeaway)
     if book_first:
         primary = {"label": "Book a Table", "href": data["reserve_url"], "ext": True}
     elif data.get("order_url"):
-        primary = {"label": "Order Now", "href": data["order_url"], "ext": True}
+        primary = {"label": w["order_label"] or "Order Now", "href": data["order_url"], "ext": True}
+    elif kind != "restaurant" and has_menu and not tel:
+        primary = {"label": w["menu_label"], "href": menu_href, "ext": bool(data.get("menu_url"))}
+    elif kind != "restaurant" and tel:
+        primary = {"label": w["call_label"], "href": f"tel:{tel}", "ext": False}
     elif tel:
         takes_orders = any(x in (data.get("services") or []) for x in ("Takeout", "Delivery", "Curbside pickup"))
         primary = {"label": "Call to Order" if takes_orders else "Call Us", "href": f"tel:{tel}", "ext": False}
@@ -220,7 +232,9 @@ def context(data: dict, theme: dict) -> dict:
     hero_line = data["summary"]
     if not hero_line:
         noun = cuisine.lower() if cuisine.lower() not in ("restaurant", "food") else "restaurant"
-        hero_line = f"Your neighborhood {noun} in {city_short}."
+        street = wd.street_of(data.get("short_address", ""))
+        hero_line = (f"{w['spot']} on {street}." if w["spot"] and street else f"{w['spot']} in {city_short}." if w["spot"]
+                     else f"Your neighborhood {noun} in {city_short}.")
         extras = []
         if dining:
             extras.append(_join([s.lower() for s in dining]).capitalize())
@@ -230,9 +244,9 @@ def context(data: dict, theme: dict) -> dict:
             extras.append("open late")
         if extras:
             hero_line += " " + ", ".join(extras)[0].upper() + ", ".join(extras)[1:] + "."
-    kind = cuisine.lower() if cuisine.lower() not in ("restaurant", "food") else "restaurant"
-    article = "an" if kind[:1] in "aeiou" else "a"
-    about_lead = data["summary"] or f"{name.rstrip('.。 ')} is {article} {kind} at {data['short_address']}."
+    noun = cuisine.lower() if cuisine.lower() not in ("restaurant", "food") else "restaurant"
+    article = "an" if noun[:1] in "aeiou" else "a"
+    about_lead = data["summary"] or f"{name.rstrip('.。 ')} is {article} {noun} at {data['short_address']}."
     about_paras = [p for p in re.split(r"(?<=[.!?])\s{2,}|\n+", data["about"]) if p.strip()] if data["about"] else []
     if not about_paras:
         bits = []
@@ -246,11 +260,11 @@ def context(data: dict, theme: dict) -> dict:
     if data.get("rating") and data.get("reviews_count"):
         why.append({"title": f"{data['rating']}★ on Google", "text": f"Rated by {data['reviews_count']} guests and counting."})
     if dining:
-        why.append({"title": _join(dining), "text": "Eat in, pick up, or have it brought to you." if len(dining) > 1 else f"{dining[0]} available."})
+        why.append({"title": _join(dining), "text": (w["ways_text"] or "Eat in, pick up, or have it brought to you.") if len(dining) > 1 else f"{dining[0]} available."})
     open_days = len(by_day)
     late = any(c >= "22:00" or c < o for wins in by_day.values() for o, c in wins)
     if open_days == 7:
-        why.append({"title": "Open 7 days", "text": "Whenever the craving hits, we're here." + (" Open late, too." if late else "")})
+        why.append({"title": "Open 7 days", "text": (w["week_text"] or "Whenever the craving hits, we're here.") + (" Open late, too." if late else "")})
     elif late:
         why.append({"title": "Open late", "text": "Here for the late-night crowd."})
     extra = [s for s in svc if s not in dining][:3]
@@ -269,14 +283,37 @@ def context(data: dict, theme: dict) -> dict:
     pattern = ["tall", "", "wide", "", "", "tall", "", ""]
     gallery = [dict(p, cls=pattern[i % len(pattern)]) for i, p in enumerate(gal_src[:7])]
 
-    menu_blurb = ("Browse the full menu, then order online or give us a call." if data.get("menu_url")
-                  else "See our dishes and prices on Google, or give us a call. We're happy to help you choose.")
+    if kind != "restaurant":  # never falls back to food wording when the menu isn't online
+        menu_blurb = (w["menu_blurb_has"] if data.get("menu_url") else w["menu_blurb_photo"] if data.get("menu_image")
+                      else w["menu_blurb_none"])
+    else:
+        menu_blurb = ("Browse the full menu, then order online or give us a call." if data.get("menu_url")
+                      else "Here's our menu. Give us a call and we're happy to help you choose." if data.get("menu_image")
+                      else "See our dishes and prices on Google, or give us a call. We're happy to help you choose.")
     desc = data["summary"] or f"{name}: {cuisine.lower()} in {city}."
     if data.get("rating"):
         desc += f" Rated {data['rating']}★ by {data['reviews_count']} Google reviewers."
     if by_day:
         desc += " Hours, menu, directions" + (" and online ordering." if data.get("order_url") else " and phone.")
     data["mark"] = monogram(name)
+    cta_title = w["cta_title"] or "Hungry yet?"
+    call_label = w["call_label"] or ("Call to Order" if takeaway else "Call Us")
+    if notes["banned"]:  # the owner's banned words stay out of the headline and buttons
+        b = notes["banned"]
+        cta_title = wd.scrub(cta_title, b, "Come see us soon.") or "See you soon."
+        call_label = wd.scrub(call_label, b, "Call Ahead") or "Call Us"
+        primary["label"] = wd.scrub(primary["label"], b, "Call Ahead" if primary["href"].startswith("tel:") else "See the Menu") or "Visit Us"
+        hero_line = wd.scrub(hero_line, b, f"{name} in {city_short}.")
+        menu_blurb = wd.scrub(menu_blurb, b, "Give us a call and we'll walk you through the menu.")
+        for x in why:
+            x["text"] = wd.scrub(x["text"], b, "")
+        w = dict(w)
+        for k_, default, neutral in (("visit_title", "Come hungry", "Come visit"), ("menu_title", "What's cooking", "On the menu"),
+                                     ("cater_title", "Feeding a crowd?", "Hosting a crowd?"),
+                                     ("cater_text", "Office lunches, parties and family gatherings. Tell us what you need and we'll take care of the food.",
+                                      "Office lunches, parties and family gatherings. Tell us what you need."),
+                                     ("photo_word", "Dish at", "Photo at"), ("atmos_word", "Food and atmosphere at", "Inside")):
+            w[k_] = wd.scrub(w[k_] or default, b, neutral) or neutral
     return {
         "d": data, "t": theme, "hero": hero, "tel": tel, "primary": primary, "actions": actions[:3], "takeaway": takeaway,
         "photos": photos, "ways": ways, "v": sum(map(ord, name)) % 7,
@@ -290,7 +327,9 @@ def context(data: dict, theme: dict) -> dict:
         "hours_rows": rows, "hours_json": json.dumps(by_day),
         "jsonld": jsonld(data, by_day, hero["file"] if hero else ""),
         "map_q": f"{data['name']}, {data['address']}",
-        "cta_title": "Hungry yet?", "cta_line": f"{primary['label']}, or stop by {data['short_address']}.",
+        "cta_title": cta_title, "cta_line": f"{primary['label']}, or stop by {data['short_address']}.",
+        "kind": kind, "w": w, "call_label": call_label, "menu_href": menu_href,
+        "menu_label": w["menu_label"] or "View Full Menu",
     }
 
 
@@ -410,6 +449,13 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     if data.get("logo"):
         data["logo"], data["logo_round"] = logos.prepare(out / "images" / data["logo"])
         data["todo"] = [t for t in data.get("todo", []) if not t.startswith("Logo:")]
+    # Their menu: a photo of it you uploaded ("Their menu") is shown in the menu section until a menu link turns up
+    menu_pic = logos.owner_file(REPORTS / scan_id / "brand", lead_option(scan_id, key, "menu_file"), out / "images", "menu-owner")
+    data["menu_image"] = "" if data.get("menu_url") else menu_pic
+    if data["menu_image"]:
+        say("Using the menu photo you uploaded")
+        data["todo"] = [("Menu: showing the menu photo you uploaded; type it in as a text menu (items + prices) when they "
+                         "share a clear copy" if t.startswith("Menu:") else t) for t in data.get("todo", [])]
     data["brand_notes"] = lead_option(scan_id, key, "brand_notes")
     if data["brand_notes"]:
         say(f"Your brand notes: {data['brand_notes'][:120]}")
@@ -427,10 +473,16 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     say(f"Layout: {layout} ({layout_why})")
     html, ctx = render(data, theme, layout)
     (out / "index.html").write_text(html, encoding="utf-8")
+    say(f"Wording for a {dict(drinks='drinks spot', sweets='bakery / dessert shop').get(ctx['kind'], 'restaurant')}"
+        + (f" ({ctx['w']['drink']})" if ctx["w"].get("drink") else ""))
+    if ctx["kind"] != "restaurant":
+        left = wd.food_words_in(html)
+        if left:
+            say("Food-only words still on the page (check the reviews): " + ", ".join(left))
 
     say("Grading the new site with the 23-point checklist")
     new, shots = grade(out, data, lead, say)
-    changes, kept = ch.compute(lead, data, [c.to_dict() for c in new.checks], ctx["primary"]["label"])
+    changes, kept = ch.compute(lead, data, [c.to_dict() for c in new.checks], ctx["primary"]["label"], ctx["kind"])
     todo = list(data["todo"])
     if not any(c.num == 23 and c.status == "pass" for c in new.checks):
         todo.append("Analytics: add free Cloudflare Web Analytics at launch so the owner can see visits")
@@ -458,6 +510,7 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
         "brand": {"summary": data.get("summary", ""), "about": (data.get("about") or "")[:900],
                   "description": (data.get("description") or "")[:400], "price_level": data.get("price_level", ""),
                   "short_address": data.get("short_address", ""), "kind": data.get("cuisine", ""),
+                  "place_kind": ctx["kind"], "menu_image": data.get("menu_image", ""),
                   "reviews": [{k: rv.get(k) for k in ("text", "rating", "when")} for rv in data.get("reviews") or []],
                   "has_logo": bool(data.get("logo")), "logo": data.get("logo") or "",
                   "logo_from": data.get("logo_from", ""), "logo_round": bool(data.get("logo_round")),

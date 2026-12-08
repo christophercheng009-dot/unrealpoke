@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "parts.html" as p %}
+{% import "parts.html" as p with context %}
 {# Market: menu-first and built to get people ordering. Info strip on top, giant stacked name with
    a photo mosaic, "how to get it" tiles, a chunky dish grid, and hours on a menu-board panel.
    For taquerias, noodle shops, chicken, pizza, sandwiches and other counter-service spots. #}
@@ -154,7 +154,8 @@
   <div class="wrap">
     <div class="head reveal"><h2>On the menu</h2><p>{{ menu_blurb }}</p></div>
     {% set dishes = (about_pics + case_pics + gallery)[:6] %}
-    {% if dishes|length >= 3 %}<div class="dishes reveal">{% for ph in dishes[:(6 if dishes|length >= 6 else 3)] %}<img src="images/{{ ph.file }}" alt="Dish at {{ d.name }}" loading="lazy">{% endfor %}</div>{% endif %}
+    {% if dishes|length >= 3 %}<div class="dishes reveal">{% for ph in dishes[:(6 if dishes|length >= 6 else 3)] %}<img src="images/{{ ph.file }}" alt="{{ w.photo_word or "Dish at" }} {{ d.name }}" loading="lazy">{% endfor %}</div>{% endif %}
+    {{ p.menu_photo(d) }}
     <div class="menu-cta">{{ p.menu_buttons(d, tel, takeaway) }}</div>
   </div>
 </section>
@@ -184,14 +185,14 @@
 
 {% if d.catering_url %}
 <section class="catering" id="catering" style="padding-top:0"><div class="wrap"><div class="box reveal">
-  <div><span class="eyebrow">Catering</span><h2>Feeding a crowd?</h2><p>Office lunches, parties and family gatherings.</p></div>
+  <div><span class="eyebrow">Catering</span><h2>{{ w.cater_title or "Feeding a crowd?" }}</h2><p>{{ w.cater_text or "Office lunches, parties and family gatherings." }}</p></div>
   {{ p.link(d.catering_url, "Request Catering", "btn-accent", true) }}
 </div></div></section>
 {% endif %}
 
 <section id="visit" style="padding-top:0">
   <div class="wrap"><div class="board reveal">
-    <div class="panel"><span class="eyebrow" style="color:var(--accent-lt)">Visit</span><h2>Come hungry</h2>{{ p.info_rows(d, tel, hours_rows) }}<div class="btns">{{ p.visit_buttons(d, tel) }}</div></div>
+    <div class="panel"><span class="eyebrow" style="color:var(--accent-lt)">Visit</span><h2>{{ w.visit_title or "Come hungry" }}</h2>{{ p.info_rows(d, tel, hours_rows) }}<div class="btns">{{ p.visit_buttons(d, tel) }}</div></div>
     <div class="map">{{ p.map(d, map_q) }}</div>
   </div></div>
 </section>

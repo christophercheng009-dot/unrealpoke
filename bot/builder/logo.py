@@ -19,12 +19,17 @@ SENTINEL = (255, 0, 255)
 
 def owner_logo(brand_dir: Path, file_name: str, images: Path) -> str:
     """Copy the logo you uploaded for this lead into the site's images. Returns its file name or ''."""
+    return owner_file(brand_dir, file_name, images, "logo-owner")
+
+
+def owner_file(brand_dir: Path, file_name: str, images: Path, stem: str) -> str:
+    """Copy a file you uploaded for this lead (logo, menu photo) into the site's images as <stem>.<ext>."""
     if not file_name:
         return ""
     src = (brand_dir / file_name).resolve()
     if brand_dir.resolve() not in src.parents or not src.exists():
         return ""
-    dest = images / f"logo-owner{src.suffix.lower()}"
+    dest = images / f"{stem}{src.suffix.lower()}"
     shutil.copyfile(src, dest)
     return dest.name
 

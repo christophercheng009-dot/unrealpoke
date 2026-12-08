@@ -39,10 +39,15 @@
 {%- endmacro %}
 
 {% macro menu_buttons(d, tel, takeaway, ink="btn-ink", accent="btn-accent", line="btn-line") -%}
-{% if d.menu_url %}{{ link(d.menu_url, "View Full Menu", ink, true) }}{% elif d.maps_url %}{{ link(d.maps_url, "See Menu & Photos on Google", ink, true) }}{% endif %}
+{% if d.menu_url %}{{ link(d.menu_url, menu_label, ink, true) }}{% elif d.menu_image %}{{ link("images/" ~ d.menu_image, menu_label, ink, true) }}{% elif d.maps_url and kind == "restaurant" %}{{ link(d.maps_url, "See Menu & Photos on Google", ink, true) }}{% endif %}
 {% if d.order_url %}{{ link(d.order_url, "Order Online", accent, true) }}{% endif %}
 {% if d.reserve_url %}{{ link(d.reserve_url, "Book a Table", accent, true) }}{% endif %}
-{% if d.phone %}<a class="btn {{ line }}" href="tel:{{ tel }}">{{ "Call to Order" if takeaway else "Call Us" }} · {{ d.phone }}</a>{% endif %}
+{% if d.phone %}<a class="btn {{ line }}" href="tel:{{ tel }}">{{ call_label }} · {{ d.phone }}</a>{% endif %}
+{%- endmacro %}
+
+{# The menu photo you uploaded for this lead ("Their menu"), shown in the menu section; tap to open it full size #}
+{% macro menu_photo(d) -%}
+{% if d.menu_image %}<a class="menu-photo reveal" href="images/{{ d.menu_image }}" target="_blank" rel="noopener"><img src="images/{{ d.menu_image }}" alt="{{ d.name }} menu" loading="lazy"></a>{% endif %}
 {%- endmacro %}
 
 {% macro hours(hours_rows) -%}

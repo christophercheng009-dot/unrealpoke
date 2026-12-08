@@ -637,15 +637,18 @@ class Handler(BaseHTTPRequestHandler):
                 entry["layout"] = b["layout"]
             if "brand_notes" in b:  # small brand details for the builder ("their logo's joined TT is the signature")
                 entry["brand_notes"] = " ".join(str(b["brand_notes"] or "").split())[:800]
-            if b.get("logo_remove"):
-                entry.pop("logo_file", None)
-            if b.get("logo_data"):  # their logo, uploaded by you: used ahead of anything the builder finds
+            # their logo / a photo of their menu, uploaded by you: used ahead of anything the builder finds
+            for what, limit in (("logo", 5_000_000), ("menu", 10_000_000)):
+                if b.get(f"{what}_remove"):
+                    entry.pop(f"{what}_file", None)
+                if not b.get(f"{what}_data"):
+                    continue
                 import base64
                 import io
-                m = re.fullmatch(r"data:image/(png|jpeg|jpg|webp|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)", str(b["logo_data"]))
+                m = re.fullmatch(r"data:image/(png|jpeg|jpg|webp|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)", str(b[f"{what}_data"]))
                 raw = base64.b64decode(m.group(2)) if m else b""
-                if not raw or len(raw) > 5_000_000:
-                    return self.send_json({"error": "Use a PNG, JPG, WebP or SVG logo under 5 MB"}, 400)
+                if not raw or len(raw) > limit or (what == "menu" and m.group(1) == "svg+xml"):
+                    return self.send_json({"error": f"Use a PNG, JPG or WebP {what} under {limit // 1_000_000} MB"}, 400)
                 ext = {"jpeg": ".jpg", "jpg": ".jpg", "svg+xml": ".svg"}.get(m.group(1), "." + m.group(1))
                 if ext != ".svg":
                     try:
@@ -656,15 +659,15 @@ class Handler(BaseHTTPRequestHandler):
                 brand = d / "brand"
                 brand.mkdir(exist_ok=True)
                 safe_key = re.sub(r"[^A-Za-z0-9_-]", "", b["key"])[:80] or "lead"
-                for old_f in brand.glob(f"{safe_key}-logo.*"):
+                for old_f in brand.glob(f"{safe_key}-{what}.*"):
                     old_f.unlink()
-                (brand / f"{safe_key}-logo{ext}").write_bytes(raw)
-                entry["logo_file"] = f"{safe_key}-logo{ext}"
+                (brand / f"{safe_key}-{what}{ext}").write_bytes(raw)
+                entry[f"{what}_file"] = f"{safe_key}-{what}{ext}"
             if "links" in b:  # links you found (Instagram bio, Tock, menu...) for the site builder
                 entry["links"] = [u.strip() for u in b["links"] if isinstance(u, str) and u.strip().startswith("http")][:20]
             entry["updated"] = time.strftime("%Y-%m-%d %H:%M")
             st.write_text(json.dumps(data, indent=1))
-            return self.send_json({"ok": True, "logo_file": entry.get("logo_file", "")})
+            return self.send_json({"ok": True, "logo_file": entry.get("logo_file", ""), "menu_file": entry.get("menu_file", "")})
         if p.startswith("/api/scans/") and p.endswith("/delete"):
             d = safe_scan_dir(p.split("/")[3])
             if d:
