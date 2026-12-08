@@ -199,3 +199,10 @@ h5{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mu
 .contact-note a{text-decoration:underline;margin-left:4px}
 .no-email{display:inline-block;font-family:Inter,system-ui,sans-serif;font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:3px;
   background:rgba(251,191,36,.12);color:var(--warn);border:1px solid rgba(251,191,36,.45);white-space:nowrap}
+.sender-banner{margin-top:12px;padding:10px 14px;border-radius:12px;font-size:.82rem;line-height:1.5;
+  background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.45);color:var(--text)}
+.sender-banner b{color:var(--bad)}
+.sender-banner a{text-decoration:underline;font-weight:600;margin-left:4px}
+.redraft-row{margin-top:12px}
+.redraft-row .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.no-email.blanks{background:rgba(251,113,133,.12);color:var(--bad);border-color:rgba(251,113,133,.45)}

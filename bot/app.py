@@ -610,7 +610,11 @@ class Handler(BaseHTTPRequestHandler):
             load_env(override=True)
             try:
                 if p == "/api/email":
-                    return self.send_json(mail.draft(d.name, slug, use_claude=b.get("claude", True)))
+                    try:
+                        return self.send_json(mail.draft(d.name, slug, use_claude=b.get("claude", True)))
+                    except mail.SenderMissing as e:
+                        return self.send_json({"error": str(e), "code": "sender_missing", "missing": e.missing,
+                                               "banner": mail.SENDER_MESSAGE}, 400)
                 if p == "/api/email/find":
                     return self.send_json(mail.find_address(d.name, slug))
                 to = b.get("to")

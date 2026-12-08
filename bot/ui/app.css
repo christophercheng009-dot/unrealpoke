@@ -350,3 +350,5 @@ textarea:focus{border-color:var(--radar)}
 /* marker next to a restaurant whose email wasn't found */
 .no-email{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;
   background:#fff4e0;color:#9a5b00;border:1px solid #f3c77a;white-space:nowrap}
+.sender-banner{margin:0 0 14px}
+.sender-banner a{text-decoration:underline;font-weight:600}

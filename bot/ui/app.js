@@ -574,8 +574,8 @@ function show(v) {
 $$(".rail-btn").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
 
 /* ------------------------------------------------------------ planner */
-const TASK_ICON = { prep: "📅", reply: "💬", confirm: "🗓️", bounce: "⚠️", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
-const TASK_BTN = { prep: "Open", reply: "Book meeting", confirm: "Copy answer & open Gmail ↗", bounce: "Open lead", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Send in Gmail ↗", draft: "Draft email", build: "Build site" };
+const TASK_ICON = { settings: "⚙️", prep: "📅", reply: "💬", confirm: "🗓️", bounce: "⚠️", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
+const TASK_BTN = { settings: "Open Settings", prep: "Open", reply: "Book meeting", confirm: "Copy answer & open Gmail ↗", bounce: "Open lead", outcome: "Record outcome", follow_up: "Copy follow-up", send: "Send in Gmail ↗", draft: "Draft email", build: "Build site" };
 async function loadPlan() {
   let P;
   try { P = await api("/api/plan"); } catch (err) { toast(err.message, true); return; }
@@ -605,22 +605,41 @@ async function loadPlan() {
     toast("Answer copied. In Gmail press Reply, paste (⌘V) and Send. The app notices once you've answered.");
   }));
   inboxBar();
+  senderBanner($("#sender-banner"), P.sender_missing, P.blank_drafts);
   const drafts = P.tasks.filter(t => t.kind === "draft");
   const da = $("#draft-all");
   if (!S.draftingAll) { da.hidden = !drafts.length; da.disabled = false; da.textContent = `Draft all emails (${drafts.length})`; }
-  da.onclick = () => draftAll(drafts);
+  da.onclick = () => draftAll(drafts, P);
   $$("#meetings [data-out]").forEach(btn => btn.addEventListener("click", () => recordOutcome(upcoming[+btn.dataset.out])));
 }
 // Planner: draft an email for every built site that has none. Drafts only; you still review and send each one.
-async function draftAll(list) {
+// Sender details (name, business name, mailing address) must be in Settings before anything is drafted.
+function senderBanner(el, missing, blanks) {
+  if (!el) return;
+  el.hidden = !missing?.length;
+  if (!missing?.length) return;
+  el.innerHTML = `<b>Add your name and mailing address in Settings, then draft.</b> Missing: ${esc(missing.join(", "))}.
+    Every sales email needs them (CAN-SPAM), so nothing is drafted until they're set${blanks ? `, and ${blanks} existing draft${blanks === 1 ? " has" : "s have"} blanks to redraft` : ""}.
+    A PO box or mailbox service works as the address. <a href="#" data-goto="settings">Open Settings</a>`;
+  el.querySelector("[data-goto]").onclick = e => { e.preventDefault(); show("settings"); };
+}
+async function draftAll(list, P = {}) {
   if (!list.length || S.draftingAll) return;
+  if (P.sender_missing?.length) {   // checked before drafting anything: no half-blank drafts
+    senderBanner($("#sender-banner"), P.sender_missing, P.blank_drafts);
+    $("#sender-banner").scrollIntoView({ behavior: "smooth", block: "center" });
+    return toast("Add your name and mailing address in Settings, then draft", true);
+  }
   const da = $("#draft-all"), note = $("#draft-all-note");
   S.draftingAll = true; da.disabled = true;
   let ok = 0; const failed = [];
   for (const [i, t] of list.entries()) {
     da.textContent = `Drafting ${i + 1} of ${list.length}…`;
     try { await api("/api/email", { scan_id: t.scan_id, slug: t.slug }); ok++; }
-    catch (err) { failed.push(`${t.name}: ${err.message}`); }
+    catch (err) {
+      if (/Settings, then draft/.test(err.message)) { failed.push(err.message); break; }   // same for every one: stop
+      failed.push(`${t.name}: ${err.message}`);
+    }
   }
   S.draftingAll = false;
   note.hidden = false;
@@ -652,6 +671,7 @@ async function openLead(t) {
   setTimeout(() => ($("#email-sec") || $("#build-sec"))?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
 }
 async function doTask(t) {
+  if (t.kind === "settings") return show("settings");
   if (t.kind === "follow_up") {
     await navigator.clipboard.writeText(`Subject: ${t.follow_up.subject}\n\n${t.follow_up.body}`).catch(() => {});
     if (confirm(`Follow-up for ${t.name} copied. Send it as a reply in the same email thread.\n\nMark it as followed up?`)) {
@@ -711,7 +731,7 @@ async function recordOutcome(t) {
   const last = scans && scans.find(s => s.lat != null);
   if (last) { S.center = [last.lat, last.lng]; S.radiusMi = Math.min(10, (last.radius_m || MI) / MI); S.label = last.location; }
   $("#where-label").textContent = S.label;
-  drawArea(); fitArea(); show("scan");
+  drawArea(); fitArea(); show(location.hash === "#settings" ? "settings" : "scan");   // /#settings: linked from Scout City
 })();
 
 
@@ -797,8 +817,10 @@ function sendInGmail(w, e, name) {
 function emailBox(b) {
   const e = b.email;
   if (S.drafting === b.slug) return `<h3 style="margin-top:22px">Outreach email</h3><div class="building"><span class="spin"></span><ul><li>Writing an email for ${esc(b.name)}…</li></ul></div>`;
+  const pf = S.state?.profile || {}, miss = [["from_name", "your name"], ["from_business", "your business name"], ["from_address", "your mailing address"]].filter(([k]) => !pf[k]).map(([, l]) => l);
   if (!e) return `<h3 style="margin-top:22px">Outreach email</h3>
-    <button class="btn-build" id="draft-email">✉️ Draft an email for ${esc(b.name)} and open it in Gmail</button>
+    ${miss.length ? `<div class="note warn"><b>Add your name and mailing address in <a href="#" data-goto="settings">Settings</a>, then draft.</b> Missing: ${esc(miss.join(", "))}.</div>` : ""}
+    <button class="btn-build" id="draft-email"${miss.length ? " disabled" : ""}>✉️ Draft an email for ${esc(b.name)} and open it in Gmail</button>
     <p class="tiny">Written for this restaurant from its reviews, story, style and the changes above, then opened in a Gmail window with their address filled in. Nothing is sent until you press Send in Gmail.</p>`;
   const warn = [e.note && `<div class="note warn">${esc(e.note)}</div>`,
     e.missing_profile?.length && `<div class="note warn">Add ${esc(e.missing_profile.join(", "))} in <a href="#" data-goto="settings">Settings</a>, then redraft.</div>`,

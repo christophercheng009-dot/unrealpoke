@@ -323,7 +323,7 @@ async function renderTab(scroll) {
     return;
   }
   if (t === "plan") {
-    const ic = { prep: "📅", reply: "💬", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
+    const ic = { settings: "⚙️", prep: "📅", reply: "💬", outcome: "✅", follow_up: "↩️", send: "✉️", draft: "✍️", build: "✨" };
     body.innerHTML = `<div class="stats">${c.pipeline.slice(0, 6).map(s => `<div><b>${s.count}</b><small>${esc(s.label)}</small></div>`).join("")}</div>`
       + (c.tasks.length ? c.tasks.map(t => `<div class="item"><b>${ic[t.kind] || "•"} ${esc(t.title)}</b><small>${esc(t.why)}</small></div>`).join("") : `<div class="empty">Nothing on your list. Nice.</div>`)
       + `<p class="empty">Do these in the <a href="/" style="text-decoration:underline">scanner app</a>'s Plan tab, or ask a bot to set them up for you.</p>`;
@@ -540,6 +540,7 @@ function builtCard(i, n) {
   </article>`;
 }
 function marker(i) {
+  if (i.blanks) return ` <span class="no-email blanks">Has blanks: redraft</span>` + marker({ ...i, blanks: false });
   const e = i.email, m = e ? (e.contact_marker || (e.to ? "" : "No email found")) : (i.contact?.marker || "");
   return m && !(e && e.status !== "draft") ? ` <span class="no-email">${esc(m)}</span>` : "";
 }
@@ -594,10 +595,33 @@ async function openStage(stage) {
   try { d = await api(`/api/city/stage?stage=${encodeURIComponent(stage)}`); } catch (e) { $("#stage-list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   if (S.stage !== stage) return;
   S.stageData = d;
+  const miss = d.sender_missing || [], nb = d.blank_drafts || 0;
+  const showSender = miss.length && ["drafted", "built"].includes(stage);
   $("#stage-head").innerHTML = `<h2>${esc(t)} <span class="count">${d.total}</span></h2><p>${esc(sub)}</p>
-    ${d.total > d.items.length ? `<p class="muted">Showing the first ${d.items.length}.</p>` : ""}`;
+    ${d.total > d.items.length ? `<p class="muted">Showing the first ${d.items.length}.</p>` : ""}
+    ${showSender ? `<div class="sender-banner"><b>Add your name and mailing address in Settings, then draft.</b>
+      Missing: ${esc(miss.join(", "))}. Every sales email needs them (CAN-SPAM), so nothing is drafted until they're set.
+      A PO box or mailbox service works as the address. <a href="/#settings" target="_blank" rel="noopener">Open Settings ↗</a></div>` : ""}
+    ${stage === "drafted" && nb ? `<div class="links redraft-row"><button class="btn sm main" id="redraft-blanks"${miss.length ? " disabled" : ""}
+      title="${miss.length ? "Fill in Settings first" : "Writes these drafts again with your details; any address you typed stays"}">Redraft all with blanks (${nb})</button>
+      <span class="muted">${nb} draft${nb === 1 ? " was" : "s were"} written while Settings were empty and still say [your name] / [your mailing address].</span></div>` : ""}`;
   const card = stage === "built" ? builtCard : stage === "drafted" ? draftCard : stage === "found" ? leadCard : laterCard;
   $("#stage-list").innerHTML = d.items.map(card).join("") || `<div class="empty">Nothing here yet.</div>`;
+}
+// Re-run only the drafts written with blanks; the server refuses if Settings are still missing.
+async function redraftBlanks(btn) {
+  const list = (S.stageData?.items || []).filter(i => i.blanks);
+  if (!list.length) return;
+  if (!confirm(`Redraft ${list.length} email${list.length === 1 ? "" : "s"} with your name and mailing address?\n\nEach one is written again from scratch, so edits you made to the text are replaced. Addresses you typed in To stay. Nothing is sent.`)) return;
+  btn.disabled = true;
+  let ok = 0; const failed = [];
+  for (const [n, i] of list.entries()) {
+    btn.textContent = `Redrafting ${n + 1} of ${list.length}…`;
+    try { await api("/api/email", { scan_id: i.scan_id, slug: i.slug }); ok++; }
+    catch (err) { failed.push(`${i.name}: ${err.message}`); if (/Settings, then draft/.test(err.message)) break; }
+  }
+  toast(`${ok} redrafted${failed.length ? `. Couldn't redraft: ${failed.join("; ")}` : ". Review each one, then send it from Gmail."}`, !!failed.length);
+  refresh(); openStage("drafted");
 }
 function closeStage() { $("#stage").hidden = true; S.stage = null; drawState(); }
 function draftFields(n) {
@@ -615,6 +639,7 @@ $("#stage").addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   const items = S.stageData?.items || [];
   if (t.dataset.goto) return openStage(t.dataset.goto);
+  if (t.id === "redraft-blanks") return redraftBlanks(t);
   if (t.dataset.gmail !== undefined) {
     const n = +t.dataset.gmail, f = draftFields(n);
     if (!f.to) return toast(`No email address for ${items[n].name}: add one in the To box, or use their contact form`, true);

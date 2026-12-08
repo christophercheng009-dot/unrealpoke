@@ -45,6 +45,28 @@ def profile() -> dict:
     return {k: os.environ.get(v, "").strip() for k, v in PROFILE_KEYS.items()}
 
 
+# The playbook (and US CAN-SPAM) needs these in every sales email. Without them a draft has "[your ...]" blanks and
+# can't legally be sent, so we don't draft at all until they're set.
+SENDER_REQUIRED = (("name", "your name"), ("business", "your business name"), ("address", "your mailing address"))
+SENDER_MESSAGE = "Add your name and mailing address in Settings, then draft"
+
+
+class SenderMissing(ValueError):
+    def __init__(self, missing: list[str]):
+        self.missing = missing
+        super().__init__(f"{SENDER_MESSAGE} (missing: {', '.join(missing)})")
+
+
+def sender_missing(prof: dict | None = None) -> list[str]:
+    prof = prof if prof is not None else profile()
+    return [label for k, label in SENDER_REQUIRED if not (prof.get(k) or "").strip()]
+
+
+def has_blanks(e: dict | None) -> bool:
+    """A draft written while Settings were empty: it still says [your name] / [your mailing address]."""
+    return bool(e) and e.get("status", "draft") == "draft" and "[your" in (e.get("body", "") + e.get("subject", ""))
+
+
 def site_dir(scan_id: str, slug: str) -> Path:
     return REPORTS / scan_id / "sites" / slug
 
@@ -326,9 +348,13 @@ def find_address(scan_id: str, slug: str) -> dict:
 
 
 def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
+    prof = profile()
+    missing = sender_missing(prof)
+    if missing:   # checked before anything else: no preview publish, no Claude call, no half-blank draft
+        raise SenderMissing(missing)
     d = site_dir(scan_id, slug)
     b = json.loads((d / "build.json").read_text())
-    prof = profile()
+    old = json.loads((d / "email.json").read_text()) if (d / "email.json").exists() else {}
     note = ""
     from . import publish
     if publish.ready():   # put the preview online first so the email can link to it
@@ -358,6 +384,9 @@ def draft(scan_id: str, slug: str, use_claude: bool = True) -> dict:
            "tailoring": out.get("tailoring", []), "note": note, "missing_profile": missing,
            "drafted": dt.datetime.now().isoformat(timespec="seconds"), "status": "draft",
            "first_draft": {"subject": out["subject"], "body": out["body"]}}
+    if old.get("to") and not rec["to"] or old.get("to_source") == "you added it":   # keep an address the owner typed
+        rec.update(to=old["to"], to_source=old.get("to_source", ""), to_confidence=old.get("to_confidence", ""),
+                   contact_marker=old.get("contact_marker", ""))
     (d / "email.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     from team.activity import log as feed
     feed("writer", f"Drafted the email for {b['name']} ({rec['how']})", "done", scan_id=scan_id, slug=slug)

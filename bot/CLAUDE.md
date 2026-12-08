@@ -10,7 +10,11 @@ A local app (run `Restaurant Scout.command`, served by `app.py` on localhost) wi
 3. **Email drafter** (`mailer/`): drafts an outreach email per built site from `build.json` and `playbook.md`.
    Each email is tailored to that restaurant (its reviews, dishes, story, style and the changes made), written by
    Claude when an Anthropic key is set, otherwise by a template. Saves `email.json` next to `build.json` (first draft
-   kept beside your edits). You review and send it yourself.
+   kept beside your edits). You review and send it yourself. **Sender details come first**: drafting (one, "Draft all"
+   or a bot's proposal) is refused until your name, business name and mailing address are in Settings (playbook +
+   CAN-SPAM); the Plan shows a Settings task and the banner "Add your name and mailing address in Settings, then
+   draft". Drafts written with blanks are flagged, and "Redraft all with blanks" (Scout City → Emails drafted)
+   re-runs only those, keeping any To address you typed.
 4. **Planner** (`planner/`): the Plan tab. Today's to-dos across all scans (meetings to prep, replies, follow-ups due
    after 5 days, emails to send or draft, best leads to build), the pipeline counts, and meetings with a calendar
    invite (.ics) carrying the Google Meet link and prep notes. Calls are 15-minute Google Meets (or a phone call if the owner prefers). Restaurants book through the booking link in the email;

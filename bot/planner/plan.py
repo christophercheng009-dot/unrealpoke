@@ -124,11 +124,25 @@ def plan(now: dt.datetime | None = None, max_new: int = 8) -> dict:
                 elif when and when < now and not m.get("outcome"):
                     tasks.append({**base, "kind": "outcome", "rank": 90, "title": f"How did the call with {r['name']} go?",
                                   "why": "Mark it won or not interested, or book a follow-up"})
+    # Sender details first: without them nothing can be drafted, and drafts made without them have blanks
+    from mailer.draft import SENDER_MESSAGE, has_blanks, sender_missing
+    missing = sender_missing()
+    blanks = [t for t in tasks if t["kind"] == "send" and has_blanks({**t.get("email", {}), "status": "draft"})]
+    for t in blanks:
+        t.update(blanks=True, why=f"Has blanks ([your name] / [your mailing address]): redraft before sending · {t['why']}")
+    if missing and any(t["kind"] in ("draft", "send") for t in tasks):
+        n_draft = sum(t["kind"] == "draft" for t in tasks)
+        tasks.append({"kind": "settings", "rank": 99, "scan_id": "", "scan": "Settings", "key": "", "slug": "", "name": "",
+                      "title": SENDER_MESSAGE,
+                      "why": f"Missing {', '.join(missing)}. Required in every sales email (CAN-SPAM)"
+                             + (f"; {n_draft} site{'s' if n_draft != 1 else ''} waiting for an email" if n_draft else "")
+                             + (f"; {len(blanks)} draft{'s' if len(blanks) != 1 else ''} with blanks to redraft" if blanks else "")})
     builds_todo = sorted((t for t in tasks if t["kind"] == "build"), key=lambda t: -t["rank"])[:max_new]
     tasks = [t for t in tasks if t["kind"] != "build"] + builds_todo
     tasks.sort(key=lambda t: -t["rank"])
     meetings.sort(key=lambda m: m.get("when", ""))
     return {"tasks": tasks, "meetings": meetings, "built_total": built_total,
+            "sender_missing": missing, "sender_message": SENDER_MESSAGE if missing else "", "blank_drafts": len(blanks),
             "pipeline": [{"stage": k, "label": l, "count": counts.get(k, 0)} for k, l in STAGES],
             "follow_up_days": FOLLOW_UP_DAYS}
 
@@ -149,6 +163,7 @@ def stage_items(stage: str, limit: int = 60) -> dict:
     if stage not in {k for k, _ in STAGES}:
         raise ValueError("Unknown stage")
     from mailer import publish
+    from mailer.draft import has_blanks
     items = []
     for d in scans():
         try:
@@ -203,6 +218,7 @@ def stage_items(stage: str, limit: int = 60) -> dict:
                 if e:
                     item["email"] = {x: e.get(x) for x in ("to", "subject", "body", "status", "edited", "preview", "bounced",
                                                             "meeting", "do_not_contact", "to_source", "to_confidence", "contact_marker")}
+                    item["blanks"] = has_blanks(e)
                     item["email"]["contact_note"] = e.get("contact_note") or (b.get("contact") or {}).get("note", "")
                     item["email"]["replies"] = [{x: y.get(x, "") for x in ("at", "summary", "kind", "text", "handled")}
                                                 for y in e.get("replies") or []]
@@ -211,7 +227,11 @@ def stage_items(stage: str, limit: int = 60) -> dict:
         items.sort(key=lambda i: -i["opportunity"])
     else:
         items.sort(key=lambda i: i.get("built", ""), reverse=True)
+    from mailer.draft import SENDER_MESSAGE, sender_missing
+    missing = sender_missing()
     return {"stage": stage, "label": dict(STAGES)[stage], "items": items[:limit], "total": len(items),
+            "sender_missing": missing, "sender_message": SENDER_MESSAGE if missing else "",
+            "blank_drafts": sum(bool(i.get("blanks")) for i in items),
             "from_email": os.environ.get("SCOUT_FROM_EMAIL", "")}
 
 
