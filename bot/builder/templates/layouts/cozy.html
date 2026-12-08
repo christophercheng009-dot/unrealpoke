@@ -127,7 +127,7 @@
   <div class="wrap">
     <div class="reveal">
       <span class="eyebrow">{{ d.cuisine }} in {{ d.city.split(",")[0] }}</span>
-      <h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
+      {{ p.hero_logo(d) }}<h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
       <p class="lede">{{ hero_line }}</p>
       <div class="chips-row">{{ p.open_badge("chip") }}{{ p.rating_badge(d, "chip") }}</div>
       <div class="cta">
@@ -210,7 +210,7 @@
 <footer>
   <div class="wrap">
     <div class="grid">
-      <div><div class="fname">{{ d.name }}</div><p>{{ d.cuisine }} in {{ d.city }}.<br>{{ d.address }}</p></div>
+      <div>{{ p.seal(d) }}<div class="fname">{{ d.name }}</div><p>{{ d.cuisine }} in {{ d.city }}.<br>{{ d.address }}</p></div>
       {{ p.footer_cols(d, tel) }}
     </div>
     <div class="fbot">© <span class="yr"></span> {{ d.name }} · Thanks for supporting local</div>

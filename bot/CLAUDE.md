@@ -109,6 +109,11 @@ live only in `.env`. Gmail access is **read-only** and only searches mail to and
   only a fallback and is flagged for the owner to confirm.
 - **Branding**: use their logo (their site, else their ordering or link-in-bio page). With none, the header shows a
   monogram badge in their accent color that matches the tab icon, and the to-do list asks for the real logo.
+- **Feature the logo and get the small details right** (`builder/logo.py`): a logo the owner uploads per lead
+  ("Their logo") wins over one we found. A white background is made transparent and margins trimmed; round badge
+  logos stay round. With a logo, the site shows it big above the headline, in the header, as the tab icon and as a seal
+  in the footer, and the palette comes from it. "Brand notes" per lead hold details to respect (e.g. Nest Teahouse:
+  the joined "TT" in NEST is their signature mark: never redraw or retype the logo, always use the real image).
 - Keep text readable: contrast-checked colors (`builder/palette.py`).
 
 ### Never

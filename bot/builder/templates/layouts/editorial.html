@@ -143,7 +143,7 @@
   <div class="wrap">
     <div class="txt reveal">
       <span class="label">{{ d.cuisine }} · {{ d.city }}</span>
-      <h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
+      {{ p.hero_logo(d) }}<h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
       <p class="lede">{{ hero_line }}</p>
       <div class="meta">{{ p.open_badge("") }}{% if d.rating %}<a href="{{ d.maps_url }}" target="_blank" rel="noopener">{{ d.rating }}★ · {{ d.reviews_count }} Google reviews</a>{% endif %}</div>
       <div class="cta">
@@ -243,7 +243,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="fname">{{ d.name }}</div>
+    {{ p.seal(d) }}<div class="fname">{{ d.name }}</div>
     <p>{{ d.address }}</p>
     <div class="cols">{{ p.footer_cols(d, tel) }}</div>
     <div class="fbot">© <span class="yr"></span> {{ d.name }}</div>

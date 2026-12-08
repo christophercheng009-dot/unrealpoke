@@ -371,7 +371,8 @@ def gather(lead: dict, assets: Path, cache_dir: Path | None = None, extra_links:
         todo.append(f"Menu: the only menu found is on {menu_label.split(' on ', 1)[-1].replace(' (third party)', '')}; "
                     "confirm with the owner it's current, or get their own")
     if not data["logo"]:
-        todo.append("Logo: none found; the site uses a monogram badge in their colors. Swap in their logo if they have one")
+        todo.append("Logo: none found; the site uses a monogram badge in their colors. Upload their logo under "
+                    "'Their logo' (from their Instagram profile, menu or sign) and rebuild: it gets featured on the site")
     if not any(p["source"] == "their site" for p in photos):
         todo.append("Photos: preview uses Google Maps photos with credit; swap in the owner's own photos before launch")
     if not data["about"]:

@@ -21,6 +21,15 @@
 <a class="brand" href="#top">{% if d.logo %}<img src="images/{{ d.logo }}" alt="{{ d.name }} logo">{% else %}<span class="logo-mark" role="img" aria-label="{{ d.name }} logo">{{ d.mark }}</span>{% endif %}<span>{{ d.name }}</span></a>
 {%- endmacro %}
 
+{# Their logo, featured: big above the headline, and as a seal in the footer. Only with a real logo. #}
+{% macro hero_logo(d) -%}
+{% if d.logo %}<img class="hero-logo{% if d.logo_round %} round{% endif %}" src="images/{{ d.logo }}" alt="{{ d.name }} logo" width="140" height="140">{% endif %}
+{%- endmacro %}
+
+{% macro seal(d) -%}
+{% if d.logo %}<img class="seal{% if d.logo_round %} round{% endif %}" src="images/{{ d.logo }}" alt="" aria-hidden="true" width="64" height="64">{% endif %}
+{%- endmacro %}
+
 {% macro open_badge(cls="badge") -%}
 <span class="{{ cls }} open-now" hidden><span class="live"></span><span class="open-text"></span></span>
 {%- endmacro %}

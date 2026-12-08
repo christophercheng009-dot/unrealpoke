@@ -759,6 +759,18 @@ function linksBox(k) {
       <p class="tiny">The builder also follows every link it can open by itself. Instagram, Yelp and Tock pages need a login or block bots, so paste what you see there.</p>
     </div>`;
 }
+// Their logo and the small brand details you noticed: the builder features the logo and keeps your notes.
+function brandBox(k) {
+  const st = S.status[k] || {}, f = st.logo_file;
+  return `<div class="found-links brand-box">
+      <label><b>Their logo</b> <small>Upload it if the builder didn't find it (Instagram profile picture, menu, sign…). It's featured big on the site.</small></label>
+      <div class="logo-row">${f ? `<img class="logo-prev" src="/reports/${encodeURIComponent(S.scanId)}/brand/${encodeURIComponent(f)}?v=${encodeURIComponent(st.updated || "")}" alt="Their logo">
+        <button class="btn-mini" id="logo-remove">Remove</button>` : ""}
+        <label class="btn-mini">${f ? "Replace logo" : "⬆ Upload their logo"}<input type="file" id="logo-in" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label></div>
+      <label for="notes-in"><b>Brand notes</b> <small>Small details to get right, e.g. "the joined TT in NEST is their signature mark"</small></label>
+      <textarea id="notes-in" rows="2" placeholder="Anything special about their logo, colors or style">${esc(st.brand_notes || "")}</textarea>
+    </div>`;
+}
 function buildSection(k, a) {
   const b = S.builds[k], busy = S.bstate.current === k || S.bstate.pending.includes(k), err = S.bstate.errors[k];
   if (busy) {
@@ -769,6 +781,7 @@ function buildSection(k, a) {
     return `<h3>New website</h3>
       ${err ? `<div class="note warn">Build failed: ${esc(err)}</div>` : ""}
       ${linksBox(k)}
+      ${brandBox(k)}
       ${layoutPick(k, "")}
       <button class="btn-build" id="build-one">✨ ${a.site_status === "has_site" ? "Build a redesign" : "Build their website"}</button>
       <p class="tiny">Uses their real Google details, photos and reviews${a.site_status === "has_site" ? ", plus their logo, colors, story and links from the current site" : ""}. About 8¢ of Google usage; rebuilding later is free.</p>`;
@@ -790,7 +803,7 @@ function buildSection(k, a) {
     <ul class="changes">${changes}</ul>
     ${b.kept.length ? `<h3 style="margin-top:18px">Kept from their current site</h3><div class="kept">${b.kept.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
     ${b.todo.length ? `<h3 style="margin-top:18px">Still needed from the owner</h3><ul class="todo">${b.todo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    <div style="margin-top:18px">${linksBox(k)}${layoutPick(k, b.layout ? `${b.layout} (${b.layout_why || ""})` : "bold")}<button class="btn-mini" id="rebuild2">Rebuild with these settings</button></div>
+    <div style="margin-top:18px">${linksBox(k)}${brandBox(k)}${layoutPick(k, b.layout ? `${b.layout} (${b.layout_why || ""})` : "bold")}<button class="btn-mini" id="rebuild2">Rebuild with these settings</button></div>
     <p class="tiny" style="margin-top:10px"><a href="${base}report.html" target="_blank" rel="noopener">Full change report ↗</a> · colors from ${esc(b.theme.palette_from || "a cuisine palette")}</p>
     <div id="email-sec">${emailBox(b)}</div>`;
 }
@@ -905,9 +918,26 @@ function wireBuild(k) {
     await saveLead(k, { links }, true);
   };
   if (box) box.addEventListener("change", saveLinks);
+  const notes = $("#notes-in");
+  if (notes) notes.addEventListener("change", () => saveLead(k, { brand_notes: notes.value }, true));
+  $("#logo-in")?.addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 5e6) return toast("Use a logo file under 5 MB", true);
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+    try {
+      const r = await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, logo_data: data });
+      S.status[k] = { ...(S.status[k] || {}), logo_file: r.logo_file, updated: String(Date.now()) };
+      toast(S.builds[k] ? "Logo saved: press Rebuild to feature it on the site" : "Logo saved: it'll be featured when you build the site");
+      renderDetail(k);
+    } catch (err) { toast(err.message, true); }
+  });
+  $("#logo-remove")?.addEventListener("click", async () => {
+    await api(`/api/scans/${encodeURIComponent(S.scanId)}/lead`, { key: k, logo_remove: true });
+    delete S.status[k].logo_file; toast("Logo removed"); renderDetail(k);
+  });
   const lay = $("#layout-in");
   if (lay) lay.addEventListener("change", () => saveLead(k, { layout: lay.value }, true));
-  const goSave = async () => { await saveLinks(); go(); };
+  const goSave = async () => { await saveLinks(); if (notes) await saveLead(k, { brand_notes: notes.value }, true); go(); };
   if (one) one.addEventListener("click", goSave);
   if (re) re.addEventListener("click", goSave);
   if (re2) re2.addEventListener("click", goSave);

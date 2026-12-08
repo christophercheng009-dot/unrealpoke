@@ -32,6 +32,13 @@
   .btn-line:hover{background:var(--text);color:var(--paper)}
   .btn-white{border-color:#fff;color:#fff}
   .btn-white:hover{background:#fff;color:var(--ink)}
+  /* their logo, featured above the headline and as a footer seal */
+  .hero-logo{display:block;width:clamp(96px,11vw,140px);height:auto;max-height:140px;object-fit:contain;margin:0 0 20px;
+    filter:drop-shadow(0 8px 22px rgba(0,0,0,.18))}
+  .hero-logo.round{aspect-ratio:1;border-radius:50%}
+  .seal{display:block;width:64px;height:64px;object-fit:contain;margin:0 0 14px}
+  .seal.round{border-radius:50%}
+  @media(max-width:700px){.hero-logo{width:96px;margin-bottom:16px}}
   /* monogram badge when we have no logo: same shape and color as the tab icon */
   .logo-mark{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:22%;background:var(--accent);color:#fff;font-family:"{{ t.display }}",Georgia,serif;font-weight:700;font-size:1.35rem;line-height:1;text-transform:none!important;letter-spacing:0}
   .burger{display:none;background:none;border:0;color:inherit;font-size:1.6rem;cursor:pointer;width:44px;height:44px}

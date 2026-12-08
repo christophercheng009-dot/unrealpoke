@@ -400,6 +400,19 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
     extra = user_links(scan_id, key)
     say("Following their links: site pages, link-in-bio pages" + (f", and {len(extra)} link(s) you added" if extra else ""))
     data = gather(lead, out / "images", cache, extra_links=extra)
+    # Their logo: one you uploaded wins; then clean it up so it can be featured (see builder/logo.py)
+    from builder import logo as logos
+    mine = logos.owner_logo(REPORTS / scan_id / "brand", lead_option(scan_id, key, "logo_file"), out / "images")
+    if mine:
+        data["logo"], data["logo_from"] = mine, "you (uploaded)"
+        say("Using the logo you uploaded")
+    data["logo_round"] = False
+    if data.get("logo"):
+        data["logo"], data["logo_round"] = logos.prepare(out / "images" / data["logo"])
+        data["todo"] = [t for t in data.get("todo", []) if not t.startswith("Logo:")]
+    data["brand_notes"] = lead_option(scan_id, key, "brand_notes")
+    if data["brand_notes"]:
+        say(f"Your brand notes: {data['brand_notes'][:120]}")
     found = {k: len(v) for k, v in data["research"]["found"].items()}
     if found:
         say("Found " + ", ".join(f"{n} {k.replace('social:', '')}" for k, n in found.items()) + " link(s)")
@@ -446,7 +459,9 @@ def build_site(scan_id: str, key: str, emit=lambda kind, d: None) -> dict:
                   "description": (data.get("description") or "")[:400], "price_level": data.get("price_level", ""),
                   "short_address": data.get("short_address", ""), "kind": data.get("cuisine", ""),
                   "reviews": [{k: rv.get(k) for k in ("text", "rating", "when")} for rv in data.get("reviews") or []],
-                  "has_logo": bool(data.get("logo")), "photos": len(data.get("photos") or []),
+                  "has_logo": bool(data.get("logo")), "logo": data.get("logo") or "",
+                  "logo_from": data.get("logo_from", ""), "logo_round": bool(data.get("logo_round")),
+                  "notes": data.get("brand_notes", ""), "photos": len(data.get("photos") or []),
                   "instagram": (data.get("socials") or {}).get("instagram", "")},
         "facts": {k: data[k] for k in ("cuisine", "city", "address", "phone", "email", "rating", "reviews_count",
                                        "maps_url", "order_url", "menu_url", "reserve_url", "catering_url", "socials", "services")},

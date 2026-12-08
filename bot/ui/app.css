@@ -352,3 +352,7 @@ textarea:focus{border-color:var(--radar)}
   background:#fff4e0;color:#9a5b00;border:1px solid #f3c77a;white-space:nowrap}
 .sender-banner{margin:0 0 14px}
 .sender-banner a{text-decoration:underline;font-weight:600}
+.brand-box{margin-top:12px}
+.logo-row{display:flex;align-items:center;gap:10px;margin:6px 0 12px}
+.logo-prev{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid rgba(0,0,0,.08)}
+.brand-box textarea{margin-top:4px}
