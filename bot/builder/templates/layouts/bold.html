@@ -160,8 +160,9 @@
 <header class="hero" id="top">
   <div class="hero-bg" role="img" aria-label="{% if hero %}Food at {{ d.name }}{% else %}{{ d.name }}{% endif %}"></div>
   <div class="wrap">
+    {{ p.hero_logo(d) }}
     <span class="eyebrow">{{ d.cuisine }} · {{ d.city }}</span>
-    {{ p.hero_logo(d) }}<h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
+    <h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
     <p>{{ hero_line }}</p>
     <div class="badges">
       <span class="badge open-now" hidden><span class="live"></span><span class="open-text"></span></span>

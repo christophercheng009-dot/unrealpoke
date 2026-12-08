@@ -128,8 +128,9 @@
 <header class="hero" id="top">
   <div class="wrap">
     <div class="reveal">
+      {{ p.hero_logo(d) }}
       <span class="eyebrow">{{ d.cuisine }} · {{ d.city.split(",")[0] }}</span>
-      {{ p.hero_logo(d) }}<h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
+      <h1>{{ title_main }}{% if title_accent %} <em>{{ title_accent }}</em>{% endif %}</h1>
       <p class="lede">{{ hero_line }}</p>
       <div class="cta">
         {{ p.primary_btn(primary) }}
