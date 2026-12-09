@@ -244,7 +244,9 @@ def run_checks(p: Page, r: Restaurant) -> list[CheckResult]:
         biz.get("openingHoursSpecification") or biz.get("openingHours")) or "open daily" in text_l or "open 7 days" in text_l
     has_address = bool(re.search(STREET, p.text, re.I)) or bool(biz.get("address"))
     order_links = [l for l in p.links if any(d in l[0].lower() for d in ORDER_DOMAINS)
-                   or re.search(r"\border\b", l[1], re.I)]
+                   or re.search(r"\border\b", l[1], re.I)
+                   # a tap-to-call "Call ahead" / "Pre-order" button is how a cafe without online ordering takes orders
+                   or (l[0].lower().startswith("tel:") and re.search(r"call ahead|pre-?order", l[1], re.I))]
     tel_links = [h for h, _ in p.links if h.lower().startswith("tel:")]
     map_links = [h for h, _ in p.links if any(d in h.lower() for d in MAP_DOMAINS)]
     map_embed = bool(re.search(r"google\.com/maps/embed|maps\.google\.com/maps\?.*output=embed", html_l))
